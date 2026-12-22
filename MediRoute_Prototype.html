@@ -155,7 +155,7 @@ textarea{resize:vertical;min-height:58px;line-height:1.5}
 .lg-dot.diamond{border-radius:2px;background:var(--red);transform:rotate(45deg);width:7px;height:7px}
 .lg-line{width:14px;height:0;border-top:2px dashed var(--cyan);display:inline-block}
 .leaflet-container{background:#0a1420;font-family:'DM Sans',sans-serif}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(188deg) brightness(.9) contrast(.9) saturate(.65)}
+.leaflet-tile-pane{opacity:.94}
 .leaflet-control-attribution{font-size:8px!important;background:rgba(8,15,26,.72)!important;color:#6f839a!important}
 .leaflet-control-attribution a{color:#8aa1b9!important}
 .leaflet-control-zoom a{background:#0d1929!important;color:#dbe7f4!important;border-color:var(--line)!important}
@@ -191,11 +191,20 @@ textarea{resize:vertical;min-height:58px;line-height:1.5}
 .mk-scene{position:relative;width:22px;height:22px;display:grid;place-items:center}
 .mk-scene span{width:9px;height:9px;border-radius:2px;background:var(--red);border:1.5px solid #2a070d;transform:rotate(45deg);box-shadow:0 0 0 2px rgba(255,95,115,.35)}
 .mk-scene.sel::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,95,115,.65);animation:pulse 2s ease-out infinite}
-.mk-amb{width:34px;height:34px;border-radius:10px;background:var(--cyan);color:#05191d;display:grid;place-items:center;border:2px solid #08161c;box-shadow:0 6px 16px rgba(0,0,0,.55)}
-.mk-amb .ic{width:19px;height:19px;stroke-width:2}
-.mk-amb.sel{box-shadow:0 0 0 5px rgba(79,216,210,.25),0 8px 20px rgba(0,0,0,.6)}
-.mk-amb.free{width:26px;height:26px;border-radius:8px;background:rgba(9,20,32,.92);color:#7dd9d1;border:1.5px solid rgba(79,216,210,.5);box-shadow:none}
-.mk-amb.free .ic{width:14px;height:14px}
+.mk-amb{position:relative;width:40px;height:40px;border-radius:10px;background:#0b1725;border:2.5px solid #08161c;box-shadow:0 8px 20px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;transition:transform .15s ease-out}
+.mk-amb .amb-body{position:relative;width:26px;height:16px;background:var(--cyan);border-radius:4px 4px 2px 2px;border:1.5px solid #08161c;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.mk-amb .amb-body::before{content:'';position:absolute;top:-6px;left:2px;width:10px;height:6px;background:var(--cyan);border-radius:2px 2px 0 0;border:1.5px solid #08161c;border-bottom:none}
+.mk-amb .amb-cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;background:#05191d;border:1.5px solid #05191d;border-radius:1px}
+.mk-amb .amb-light{position:absolute;top:2px;right:2px;width:6px;height:6px;background:var(--red);border-radius:50%;box-shadow:0 0 6px var(--red);animation:ambFlash 1.2s ease-in-out infinite}
+.mk-amb.sel{box-shadow:0 0 0 6px rgba(79,216,210,.3),0 10px 24px rgba(0,0,0,.65);border-color:var(--cyan)}
+.mk-amb.free{width:30px;height:30px;border-radius:9px;background:rgba(9,20,32,.92);color:#7dd9d1;border:1.5px solid rgba(79,216,210,.4);box-shadow:none}
+.mk-amb.free .amb-body{background:rgba(79,216,210,.15);border-color:rgba(79,216,210,.4)}
+.mk-amb.free .amb-body::before{background:rgba(79,216,210,.15);border-color:rgba(79,216,210,.4)}
+.mk-amb.free .amb-cross{background:rgba(79,216,210,.8);border-color:rgba(79,216,210,.8)}
+.mk-amb.free .amb-light{background:rgba(79,216,210,.4);box-shadow:none;animation:none}
+.mk-amb .ic{display:none}
+.mk-amb.rotated{transform-origin:50% 50%}
+@keyframes ambFlash{0%,100%{opacity:.4}50%{opacity:1}}
 
 /* Tracking bar */
 .trackbar{margin-top:12px;border:1px solid var(--line);background:#0b1524;border-radius:12px;padding:12px 14px}
@@ -1451,10 +1460,36 @@ function hospitalPopup(h) {
     '<div class="pop-grid"><div><small>ICU beds</small><b>' + h.icu + '</b></div><div><small>Ventilators</small><b>' + h.vents + '</b></div><div><small>ED status</small><b>' + ED_LABELS[h.ed] + '</b></div><div><small>Traffic</small><b>' + h.traffic + '</b></div></div>' +
     '<div class="pop-caps">' + caps + '</div></div>';
 }
+function bearingFromTo(a, b) {
+  const lat1 = a[0] * Math.PI / 180, lat2 = b[0] * Math.PI / 180;
+  const lon1 = a[1] * Math.PI / 180, lon2 = b[1] * Math.PI / 180;
+  const y = Math.sin(lon2 - lon1) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(lon2 - lon1);
+  let brng = Math.atan2(y, x) * 180 / Math.PI;
+  brng = (brng + 360) % 360;
+  return brng;
+}
+function createAmbIcon(isSelected, isFree) {
+  const cls = 'mk-amb ' + (isSelected ? 'sel' : '') + (isFree ? ' free' : '');
+  const html = '<div class="' + cls + ' rotated">' +
+    (isFree ? '' : '<div class="amb-body"><div class="amb-cross"></div><div class="amb-light"></div></div>') +
+    '</div>';
+  return L.divIcon({ className: '', html: html, iconSize: isFree ? [30, 30] : [40, 40], iconAnchor: isFree ? [15, 15] : [20, 20] });
+}
+function updateAmbMarker(marker, latLng, rot, title) {
+  if (!marker) return null;
+  marker.setLatLng(latLng);
+  const el = marker.getElement();
+  if (el) {
+    el.style.transform = 'rotate(' + rot + 'deg)';
+    el.style.transformOrigin = '50% 50%';
+  }
+  if (title) marker.bindTooltip(title, { direction: 'top', offset: [0, -16], className: 'mr-tip' });
+  return marker;
+}
 function drawMap() {
   if (!map || !window.L) return;
   L_hosp.clearLayers(); L_routes.clearLayers(); L_scenes.clearLayers(); L_ambs.clearLayers();
-  ambMarkerById = {};
   const sel = selectedIncident();
   if (state.mapRoutes) {
     incidents.filter(i => i.status !== 'Arrived' && i.hospitalId).forEach(i => {
@@ -1483,21 +1518,50 @@ function drawMap() {
     m.addTo(L_scenes);
   });
   ambulances.filter(a => a.status === 'available').forEach(a => {
-    const m = L.marker([a.lat, a.lng], { icon: L.divIcon({ className: '', html: '<div class="mk-amb free">' + IC('ambulance') + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), keyboard: false });
-    m.bindTooltip(esc(a.callsign) + ' · Available (' + a.type + ')', { direction: 'top', offset: [0, -12], className: 'mr-tip' });
-    m.addTo(L_ambs);
-    ambMarkerById[a.id] = m;
+    const existing = ambMarkerById[a.id];
+    const latLng = [a.lat, a.lng];
+    const title = esc(a.callsign) + ' · Available (' + a.type + ')';
+    if (existing) {
+      existing.setLatLng(latLng);
+      existing.addTo(L_ambs);
+      const el = existing.getElement();
+      if (el) { el.style.transform = 'rotate(0deg)'; el.style.transformOrigin = '50% 50%'; }
+    } else {
+      const m = L.marker(latLng, { icon: createAmbIcon(false, true), keyboard: false, zIndexOffset: 200 });
+      m.bindTooltip(title, { direction: 'top', offset: [0, -12], className: 'mr-tip' });
+      m.addTo(L_ambs);
+      ambMarkerById[a.id] = m;
+    }
   });
   incidents.filter(i => i.status !== 'Arrived' && i.ambulanceId).forEach(i => {
     const amb = getAmb(i.ambulanceId);
     if (!amb) return;
     const pos = positionOnRoute(i) || [amb.lat, amb.lng];
     const isSel = !!sel && sel.id === i.id;
-    const m = L.marker(pos, { icon: L.divIcon({ className: '', html: '<div class="mk-amb' + (isSel ? ' sel' : '') + '">' + IC('ambulance') + '</div>', iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: false, zIndexOffset: isSel ? 700 : 400 });
-    m.bindTooltip(esc(amb.callsign) + ' · ' + esc(i.id), { direction: 'top', offset: [0, -16], className: 'mr-tip' });
-    m.on('click', () => selectIncident(i.id));
-    m.addTo(L_ambs);
-    ambMarkerById[amb.id] = m;
+    const existing = ambMarkerById[amb.id];
+    const title = esc(amb.callsign) + ' · ' + esc(i.id);
+    if (existing) {
+      const prev = existing.getLatLng ? existing.getLatLng() : null;
+      existing.setLatLng(pos);
+      existing.addTo(L_ambs);
+      existing.options.zIndexOffset = isSel ? 700 : 400;
+      existing._zIndex = isSel ? 700 : 400;
+      if (existing._map) existing.redraw();
+      const el = existing.getElement();
+      if (el) {
+        let rot = 0;
+        if (prev) rot = bearingFromTo([prev.lat, prev.lng], pos);
+        el.style.transform = 'rotate(' + rot + 'deg)';
+        el.style.transformOrigin = '50% 50%';
+      }
+    } else {
+      const rot = 0;
+      const m = L.marker(pos, { icon: createAmbIcon(isSel, false), keyboard: false, zIndexOffset: isSel ? 700 : 400 });
+      m.bindTooltip(title, { direction: 'top', offset: [0, -16], className: 'mr-tip' });
+      m.on('click', () => selectIncident(i.id));
+      m.addTo(L_ambs);
+      ambMarkerById[amb.id] = m;
+    }
   });
   hospitals.forEach(h => {
     const st = hospitalStatus(h);
@@ -1531,7 +1595,7 @@ function initMap() {
   const box = document.getElementById('map');
   if (!window.L) { box.innerHTML = '<div class="mapfallback">Map library could not load. Check the internet connection. The dashboard, allocation engine and simulation still work.</div>'; return; }
   map = L.map('map', { zoomControl: true, attributionControl: true, minZoom: 10, maxZoom: 16, scrollWheelZoom: true });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '&copy; <a href="https://carto.com/attributions" style="color:#8aa1b9">CARTO</a>, &copy; <a href="https://openstreetmap.org/copyright" style="color:#8aa1b9">OpenStreetMap</a> contributors', subdomains: 'abcd' }).addTo(map);
   L_routes = L.layerGroup().addTo(map);
   L_scenes = L.layerGroup().addTo(map);
   L_ambs = L.layerGroup().addTo(map);
@@ -1553,7 +1617,14 @@ function updateLiveUI() {
     const amb = getAmb(inc.ambulanceId);
     if (amb && ambMarkerById[amb.id] && inc.status !== 'Arrived') {
       const pos = positionOnRoute(inc);
-      if (pos && ambMarkerById[amb.id].setLatLng) ambMarkerById[amb.id].setLatLng(pos);
+      if (pos && ambMarkerById[amb.id].setLatLng) {
+        const prev = ambMarkerById[amb.id].getLatLng ? ambMarkerById[amb.id].getLatLng() : null;
+        let rot = 0;
+        if (prev) rot = bearingFromTo([prev.lat, prev.lng], pos);
+        ambMarkerById[amb.id].setLatLng(pos);
+        const el = ambMarkerById[amb.id].getElement();
+        if (el) { el.style.transform = 'rotate(' + rot + 'deg)'; el.style.transformOrigin = '50% 50%'; }
+      }
     }
   });
   const avgEl = $('#statAvgEta');
