@@ -155,7 +155,7 @@ textarea{resize:vertical;min-height:58px;line-height:1.5}
 .lg-dot.diamond{border-radius:2px;background:var(--red);transform:rotate(45deg);width:7px;height:7px}
 .lg-line{width:14px;height:0;border-top:2px dashed var(--cyan);display:inline-block}
 .leaflet-container{background:#0a1420;font-family:'DM Sans',sans-serif}
-.leaflet-tile-pane{opacity:.94}
+.leaflet-tile-pane{filter:brightness(.55) saturate(.7) contrast(1.15);opacity:.96}
 .leaflet-control-attribution{font-size:8px!important;background:rgba(8,15,26,.72)!important;color:#6f839a!important}
 .leaflet-control-attribution a{color:#8aa1b9!important}
 .leaflet-control-zoom a{background:#0d1929!important;color:#dbe7f4!important;border-color:var(--line)!important}
@@ -1595,7 +1595,7 @@ function initMap() {
   const box = document.getElementById('map');
   if (!window.L) { box.innerHTML = '<div class="mapfallback">Map library could not load. Check the internet connection. The dashboard, allocation engine and simulation still work.</div>'; return; }
   map = L.map('map', { zoomControl: true, attributionControl: true, minZoom: 10, maxZoom: 16, scrollWheelZoom: true });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '&copy; <a href="https://carto.com/attributions" style="color:#8aa1b9">CARTO</a>, &copy; <a href="https://openstreetmap.org/copyright" style="color:#8aa1b9">OpenStreetMap</a> contributors', subdomains: 'abcd' }).addTo(map);
+  L.tileLayer(OSM_TILE_URL, { maxZoom: 19, attribution: OSM_ATTR }).addTo(map);
   L_routes = L.layerGroup().addTo(map);
   L_scenes = L.layerGroup().addTo(map);
   L_ambs = L.layerGroup().addTo(map);
