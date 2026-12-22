@@ -1,0 +1,1894 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediRoute — Emergency Coordination Command Centre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#070c15;--panel:#0e1828;--panel2:#111e30;--panel3:#14243a;--line:#1c2c42;--line2:#263a55;--text:#e9f1fa;--muted:#8a9cb3;--faint:#62758d;--cyan:#4fd8d2;--blue:#5c9dff;--green:#3fd39a;--amber:#f2b64c;--red:#ff5f73;--radius:16px}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;color:var(--text);font:13px/1.5 'DM Sans',system-ui,sans-serif;background:radial-gradient(1100px 480px at 72% -12%,rgba(48,124,152,.16),transparent 62%),var(--bg);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:middle}
+.eyebrow{color:var(--cyan);font:700 10px 'Manrope',sans-serif;letter-spacing:1.6px;text-transform:uppercase}
+.muted{color:var(--muted)}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* ---------- Top bar ---------- */
+.topbar{position:sticky;top:0;z-index:1100;display:flex;align-items:center;gap:22px;height:64px;padding:0 24px;background:rgba(8,14,24,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px;flex-shrink:0}
+.logo{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(140deg,#4fd8d2,#3b8ee8);color:#04161c;box-shadow:0 6px 18px rgba(79,216,210,.28)}
+.logo .ic{width:20px;height:20px;stroke-width:2.2}
+.brand strong{display:block;font:800 17px 'Manrope',sans-serif;letter-spacing:.1px;line-height:1.1}
+.brand small{display:block;color:var(--faint);font:700 8.5px 'Manrope',sans-serif;letter-spacing:1.7px;margin-top:3px}
+.tabs{display:flex;align-items:center;gap:4px}
+.tab{display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:10px;color:#9db0c5;font:600 12.5px 'DM Sans',sans-serif;transition:background .18s,color .18s,box-shadow .18s}
+.tab:hover{background:rgba(255,255,255,.045);color:#e6eff8}
+.tab.active{background:rgba(79,216,210,.11);color:#eafafa;box-shadow:inset 0 0 0 1px rgba(79,216,210,.28)}
+.tab.active .ic{color:var(--cyan)}
+.topright{margin-left:auto;display:flex;align-items:center;gap:11px}
+.status-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:999px;border:1px solid rgba(63,211,154,.28);background:rgba(63,211,154,.08);color:#93ecd0;font:700 10.5px 'DM Sans',sans-serif;white-space:nowrap}
+.status-chip i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.icon-btn{position:relative;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;color:#b9c9db;transition:border-color .18s,color .18s,background .18s}
+.icon-btn:hover{border-color:var(--line2);color:#fff;background:var(--panel2)}
+.badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--red);color:#fff;font:800 9.5px 'Manrope',sans-serif;display:grid;place-items:center;box-shadow:0 0 0 2px #0a111c}
+.badge.hidden{display:none}
+.clock{text-align:right;line-height:1.25;padding:0 6px 0 2px;white-space:nowrap}
+.clock b{display:block;font:700 12.5px 'Manrope',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.clock small{display:block;color:var(--faint);font-size:10px;letter-spacing:.3px}
+.profile{display:flex;align-items:center;gap:9px;padding-left:11px;border-left:1px solid var(--line)}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(140deg,#263e5c,#1a2a3e);border:1px solid var(--line2);font:800 10.5px 'Manrope',sans-serif;color:#cfe2f4}
+.profile b{display:block;font-size:11.5px;line-height:1.2}
+.profile small{display:block;color:var(--faint);font-size:9.5px;margin-top:2px;white-space:nowrap}
+
+/* ---------- Notifications ---------- */
+.notif-wrap{position:relative}
+.notif-panel{position:absolute;top:46px;right:-6px;width:min(380px,calc(100vw - 24px));background:#0f1a2b;border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.6);z-index:1200;display:none;overflow:hidden}
+.notif-panel.open{display:block}
+.notif-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+.notif-head h3{font:700 13px 'Manrope',sans-serif}
+.link-btn{color:var(--cyan);font:600 11px 'DM Sans',sans-serif;padding:4px 6px;border-radius:6px}
+.link-btn:hover{background:rgba(79,216,210,.1)}
+.notif-list{max-height:400px;overflow:auto}
+.notif-item{display:flex;gap:10px;width:100%;text-align:left;padding:11px 14px;border-bottom:1px solid rgba(28,44,66,.65);transition:background .15s}
+.notif-item:hover{background:rgba(255,255,255,.035)}
+.notif-item:last-child{border-bottom:0}
+.notif-item .n-ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex-shrink:0}
+.notif-item .n-main{min-width:0;flex:1}
+.notif-item b{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+.notif-item p{font-size:11px;color:var(--muted);line-height:1.45;margin-top:2px}
+.notif-item small{display:block;color:var(--faint);font-size:10px;margin-top:4px}
+.unread-dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);flex-shrink:0}
+.notif-empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:12px}
+
+/* ---------- Shell ---------- */
+.shell{max-width:1720px;margin:0 auto;padding:22px 28px 30px}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:18px}
+.pagehead h1{font:800 27px 'Manrope',sans-serif;letter-spacing:-.5px;margin-top:6px;line-height:1.15}
+.pagehead p{color:var(--muted);font-size:12.5px;margin-top:6px;max-width:720px}
+.view{display:none}
+.view.active{display:block}
+.foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);color:var(--faint);font-size:10.5px;line-height:1.6;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* ---------- Buttons & fields ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border-radius:9px;font:700 12px 'DM Sans',sans-serif;transition:filter .18s,background .18s,border-color .18s,transform .12s;white-space:nowrap}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--cyan);color:#05191c;box-shadow:0 6px 18px rgba(79,216,210,.22)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.secondary{background:var(--panel2);border:1px solid var(--line2);color:#dbe8f5}
+.btn.secondary:hover{background:#16273c;border-color:#33506f}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:#b9cadd}
+.btn.ghost:hover{background:rgba(255,255,255,.04);color:#fff}
+.btn.danger{background:rgba(255,95,115,.11);border:1px solid rgba(255,95,115,.34);color:#ff9ca8}
+.btn.danger:hover{background:rgba(255,95,115,.18)}
+.btn.small{padding:7px 10px;font-size:11px;border-radius:8px}
+.btn .ic{width:14px;height:14px}
+input,select,textarea{background:#0a1524;border:1px solid var(--line2);border-radius:9px;padding:10px 11px;color:var(--text);font-size:12.5px;width:100%;transition:border-color .18s,box-shadow .18s}
+input::placeholder,textarea::placeholder{color:#53677f}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(79,216,210,.6);box-shadow:0 0 0 3px rgba(79,216,210,.12)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a9cb3' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+textarea{resize:vertical;min-height:58px;line-height:1.5}
+.field label,.fgroup label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10.5px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#93a6bb;margin-bottom:6px}
+.field label span,.fgroup label span{color:var(--faint);font-weight:500;letter-spacing:.2px;text-transform:none}
+
+/* ---------- Cards & pills ---------- */
+.card{background:linear-gradient(180deg,rgba(255,255,255,.018),transparent 42%),var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 12px 34px rgba(0,0,0,.22)}
+.cardhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.cardhead h2{font:700 14.5px 'Manrope',sans-serif;letter-spacing:-.1px}
+.sub{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.45}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;font:700 9.5px 'DM Sans',sans-serif;letter-spacing:.4px;background:#1c2d43;color:#adc1d6;white-space:nowrap;text-transform:uppercase}
+.pill .ic{width:10px;height:10px}
+.pill.green{background:rgba(63,211,154,.13);color:#7fe6bf}
+.pill.amber{background:rgba(242,182,76,.13);color:#ffd182}
+.pill.red{background:rgba(255,95,115,.14);color:#ff9ba7}
+.pill.cyan{background:rgba(79,216,210,.13);color:#8cebe6}
+.pill.blue{background:rgba(92,157,255,.14);color:#a5c6ff}
+.pill.muted{background:#17263a;color:#8ea2b9}
+.tag{display:inline-flex;padding:2px 6px;border-radius:5px;border:1px solid var(--line2);font:700 8.5px 'DM Sans',sans-serif;letter-spacing:.5px;text-transform:uppercase;color:#9fb4cb;white-space:nowrap}
+.tag.hot{border-color:rgba(79,216,210,.45);color:#8cebe6}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:7px;border:1px solid var(--line2);background:#0b1626;color:#9fb3c9;font-size:10.5px;font-weight:600}
+.chip .ic{width:11px;height:11px}
+.chip.on{border-color:rgba(79,216,210,.38);background:rgba(79,216,210,.09);color:#a9efec}
+.chip.off{opacity:.45;text-decoration:line-through}
+.empty{padding:24px 14px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
+.empty .ic{width:26px;height:26px;color:#445a74;display:block;margin:0 auto 8px}
+.empty b{display:block;color:#c8d8e8;font:700 12.5px 'Manrope',sans-serif;margin-bottom:3px}
+
+/* ---------- Stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;margin-bottom:16px}
+.stat{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 45%),var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 16px 14px;overflow:hidden}
+.stat-label{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);font:700 10px 'Manrope',sans-serif;letter-spacing:1px;text-transform:uppercase}
+.stat-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+.stat-ic .ic{width:15px;height:15px}
+.tone-red{background:rgba(255,95,115,.12);color:#ff8b99}.tone-cyan{background:rgba(79,216,210,.12);color:#7fe7e2}.tone-green{background:rgba(63,211,154,.12);color:#78e3bb}.tone-blue{background:rgba(92,157,255,.13);color:#93baff}.tone-amber{background:rgba(242,182,76,.12);color:#f4c46f}
+.stat-value{font:800 29px/1 'Manrope',sans-serif;letter-spacing:-.8px;margin-top:10px;font-variant-numeric:tabular-nums}
+.stat-unit{font:600 13px 'DM Sans',sans-serif;color:var(--faint);letter-spacing:0;margin-left:4px}
+.stat-sub{font-size:10.5px;color:var(--faint);margin-top:6px;line-height:1.4}
+
+/* ---------- Map & tracking ---------- */
+.dispatch-grid{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(360px,.88fr);gap:16px;align-items:stretch}
+.map-card{display:flex;flex-direction:column;min-width:0}
+.mapwrap{position:relative;flex:1 1 auto;min-height:420px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0a1420}
+#map{position:absolute;inset:0}
+.mapfallback{padding:24px;color:#b5c5d5;font-size:12px;line-height:1.6}
+.map-chip{position:absolute;z-index:600;left:52px;top:12px;display:flex;align-items:center;gap:6px;background:rgba(8,15,26,.84);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:700 9.5px 'Manrope',sans-serif;letter-spacing:1.1px;color:#cfe0ee;pointer-events:none;backdrop-filter:blur(6px)}
+.map-chip i{width:6px;height:6px;border-radius:50%;background:var(--cyan)}
+.map-tools{position:absolute;z-index:610;top:12px;right:12px;display:flex;gap:6px}
+.tool-btn{display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:8px;background:rgba(8,15,26,.9);border:1px solid var(--line2);color:#cbd9e9;font-size:10.5px;font-weight:600;backdrop-filter:blur(6px);transition:border-color .15s,color .15s,background .15s}
+.tool-btn:hover{border-color:#38557a;color:#fff}
+.tool-btn.active{color:var(--cyan);border-color:rgba(79,216,210,.45);background:rgba(13,34,40,.92)}
+.tool-btn .ic{width:13px;height:13px}
+.map-legend{position:absolute;z-index:600;left:12px;bottom:12px;display:grid;grid-template-columns:auto auto;gap:5px 13px;background:rgba(8,15,26,.86);border:1px solid var(--line2);border-radius:10px;padding:9px 11px;font-size:10px;color:#c3d3e4;backdrop-filter:blur(6px);pointer-events:none}
+.map-legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.lg-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+.lg-dot.ring{background:transparent;border:2px solid var(--cyan);box-shadow:0 0 0 2px rgba(79,216,210,.25)}
+.lg-dot.sq{border-radius:2px;background:var(--cyan)}
+.lg-dot.diamond{border-radius:2px;background:var(--red);transform:rotate(45deg);width:7px;height:7px}
+.lg-line{width:14px;height:0;border-top:2px dashed var(--cyan);display:inline-block}
+.leaflet-container{background:#0a1420;font-family:'DM Sans',sans-serif}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(188deg) brightness(.9) contrast(.9) saturate(.65)}
+.leaflet-control-attribution{font-size:8px!important;background:rgba(8,15,26,.72)!important;color:#6f839a!important}
+.leaflet-control-attribution a{color:#8aa1b9!important}
+.leaflet-control-zoom a{background:#0d1929!important;color:#dbe7f4!important;border-color:var(--line)!important}
+.leaflet-bar{border:1px solid var(--line2)!important;box-shadow:0 8px 20px rgba(0,0,0,.4)!important;border-radius:9px!important;overflow:hidden}
+.leaflet-popup-content-wrapper{background:#0e1a2b!important;color:var(--text)!important;border:1px solid var(--line2);border-radius:12px!important;box-shadow:0 18px 50px rgba(0,0,0,.55)!important}
+.leaflet-popup-content{margin:13px 15px!important;font-size:11.5px;line-height:1.5}
+.leaflet-popup-tip{background:#0e1a2b!important;border:1px solid var(--line2)}
+.leaflet-popup-close-button{color:#8ea2b9!important;font-size:18px!important;padding:6px 7px 0 0!important}
+.mr-tip{background:#0d1929!important;border:1px solid var(--line2)!important;color:#e6eef7!important;font:600 10.5px 'DM Sans',sans-serif!important;border-radius:8px!important;padding:5px 8px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important}
+.mr-tip::before{border-top-color:#0d1929!important}
+.pop-eyebrow{font:700 9px 'Manrope',sans-serif;letter-spacing:1.3px;color:var(--cyan);text-transform:uppercase;margin-bottom:3px}
+.pop strong{display:block;font:800 13.5px 'Manrope',sans-serif;margin-bottom:7px}
+.pop-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.pop-row .muted{font-size:10px}
+.pop-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:9px}
+.pop-grid div{background:#0a1524;border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+.pop-grid small{display:block;font-size:8.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--faint)}
+.pop-grid b{font:700 12px 'Manrope',sans-serif}
+.pop-caps{display:flex;flex-wrap:wrap;gap:4px}
+.pop-caps span{font-size:8.5px;padding:2px 5px;border-radius:4px;background:rgba(79,216,210,.09);color:#8cebe6;border:1px solid rgba(79,216,210,.2)}
+
+/* Leaflet markers */
+.mk-hosp{position:relative;width:30px;height:30px;border-radius:9px;background:#0b1725;border:2px solid var(--green);color:var(--green);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.mk-hosp .ic{width:15px;height:15px;stroke-width:2.2}
+.mk-hosp.limited{border-color:var(--amber);color:var(--amber)}
+.mk-hosp.verify{border-color:var(--amber);color:var(--amber);border-style:dashed}
+.mk-hosp.diverting{border-color:var(--red);color:var(--red)}
+.mk-hosp.dest{border-color:var(--cyan);color:#06181b;background:var(--cyan);box-shadow:0 0 0 5px rgba(79,216,210,.22),0 8px 22px rgba(0,0,0,.55);z-index:3}
+.mk-hosp.dest .ic{stroke-width:2.7}
+.mk-hosp.dest::before{content:'';position:absolute;inset:-8px;border-radius:13px;border:2px solid rgba(79,216,210,.55);animation:pulse 2.2s ease-out infinite}
+.dest-label{position:absolute;top:33px;left:50%;transform:translateX(-50%);font:800 8.5px 'Manrope',sans-serif;letter-spacing:.9px;color:#062026;background:var(--cyan);padding:3px 6px;border-radius:5px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+@keyframes pulse{0%{transform:scale(.86);opacity:.9}100%{transform:scale(1.42);opacity:0}}
+.mk-scene{position:relative;width:22px;height:22px;display:grid;place-items:center}
+.mk-scene span{width:9px;height:9px;border-radius:2px;background:var(--red);border:1.5px solid #2a070d;transform:rotate(45deg);box-shadow:0 0 0 2px rgba(255,95,115,.35)}
+.mk-scene.sel::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,95,115,.65);animation:pulse 2s ease-out infinite}
+.mk-amb{width:34px;height:34px;border-radius:10px;background:var(--cyan);color:#05191d;display:grid;place-items:center;border:2px solid #08161c;box-shadow:0 6px 16px rgba(0,0,0,.55)}
+.mk-amb .ic{width:19px;height:19px;stroke-width:2}
+.mk-amb.sel{box-shadow:0 0 0 5px rgba(79,216,210,.25),0 8px 20px rgba(0,0,0,.6)}
+.mk-amb.free{width:26px;height:26px;border-radius:8px;background:rgba(9,20,32,.92);color:#7dd9d1;border:1.5px solid rgba(79,216,210,.5);box-shadow:none}
+.mk-amb.free .ic{width:14px;height:14px}
+
+/* Tracking bar */
+.trackbar{margin-top:12px;border:1px solid var(--line);background:#0b1524;border-radius:12px;padding:12px 14px}
+.track-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.track-id{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.track-id .ic{color:var(--cyan)}
+.track-id b{font:700 12.5px 'Manrope',sans-serif}
+.track-id .loc{font-size:11px;color:var(--muted)}
+.track-actions{display:flex;gap:6px;flex-wrap:wrap}
+.track-main{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:9px}
+.track-route{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#c8d8e8;min-width:0}
+.track-route .ic{width:13px;height:13px;color:var(--faint)}
+.track-route em{font-style:normal;color:var(--faint)}
+.track-eta{text-align:right;white-space:nowrap}
+.track-eta b{display:block;font:800 20px/1.05 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.track-eta small{display:block;color:var(--faint);font:700 8.5px 'Manrope',sans-serif;letter-spacing:1px;text-transform:uppercase;margin-top:3px}
+.track-bar{height:6px;border-radius:4px;background:#16273b;margin-top:9px;overflow:hidden}
+.track-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3a9fe0,var(--cyan));transition:width .5s linear}
+.track-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--faint);margin-top:6px}
+.track-meta .warn{color:var(--amber)}
+.track-placeholder{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:11.5px;min-height:42px}
+.track-placeholder .ic{color:var(--cyan)}
+/* ---------- Allocation panel ---------- */
+.alloc-card{display:flex;flex-direction:column;min-width:0}
+#allocationPanel{display:flex;flex-direction:column;flex:1;min-height:0}
+.pipeline{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.step{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#0b1524;border-radius:8px;padding:5px 8px;font-size:10px;color:#9fb3c9}
+.step b{color:#e8f1fa;font-weight:700}
+.step .num{width:15px;height:15px;border-radius:50%;background:rgba(79,216,210,.14);color:var(--cyan);font:800 8.5px 'Manrope',sans-serif;display:grid;place-items:center;flex-shrink:0}
+.step.done .num{background:var(--cyan);color:#05191d}
+.step.warn .num{background:rgba(242,182,76,.18);color:var(--amber)}
+.alloc-selected{border:1px solid rgba(79,216,210,.34);background:linear-gradient(160deg,rgba(79,216,210,.11),rgba(79,216,210,.015) 62%);border-radius:12px;padding:13px 14px;margin-bottom:12px}
+.alloc-selhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.alloc-selname{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.alloc-selname b{font:800 17px 'Manrope',sans-serif;letter-spacing:-.2px}
+.alloc-selname small{font-size:10.5px;color:var(--muted);white-space:nowrap}
+.alloc-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:11px 0 10px}
+.am{background:rgba(7,14,24,.55);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+.am small{display:block;font:700 8px 'Manrope',sans-serif;letter-spacing:.9px;text-transform:uppercase;color:var(--faint);margin-bottom:3px;white-space:nowrap}
+.am b{font:800 14.5px/1.15 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.am b span{font:600 10px 'DM Sans',sans-serif;color:var(--faint)}
+.alloc-why{display:flex;gap:8px;font-size:11px;line-height:1.6;color:#c6d6e7}
+.alloc-why .ic{width:13px;height:13px;color:var(--cyan);margin-top:2px}
+.score-list{display:flex;flex-direction:column;gap:6px;margin-top:11px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
+.score-row{display:grid;grid-template-columns:98px 1fr 52px;gap:8px;align-items:center;font-size:10px;color:#93a7bd}
+.score-row b{font-weight:600;color:#c6d6e7;letter-spacing:.2px}
+.score-track{height:5px;border-radius:3px;background:#172739;overflow:hidden}
+.score-track i{display:block;height:100%;border-radius:3px;background:var(--cyan);opacity:.9}
+.score-row span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:#b9cadd}
+.rank-headline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.rank-headline h3{font:700 11px 'Manrope',sans-serif;letter-spacing:.7px;text-transform:uppercase;color:#9db0c5}
+.rank-list{display:flex;flex-direction:column;gap:7px;min-height:100px;max-height:318px;overflow:auto;padding-right:3px}
+.rank-row{border:1px solid var(--line);background:#0b1626;border-radius:10px;padding:9px 10px}
+.rank-row.assigned{border-color:rgba(79,216,210,.45);background:rgba(79,216,210,.07)}
+.rank-row.verify{border-color:rgba(242,182,76,.26)}
+.rank-row.excluded{background:#0a1320}
+.rank-top{display:flex;align-items:center;gap:9px}
+.rank-no{width:20px;height:20px;border-radius:6px;background:#16273b;color:#a9bdd2;font:800 9.5px 'Manrope',sans-serif;display:grid;place-items:center;flex-shrink:0}
+.rank-no .ic{width:12px;height:12px}
+.rank-row.assigned .rank-no{background:var(--cyan);color:#05191d}
+.rank-row.excluded .rank-no{background:rgba(255,95,115,.14);color:#ff98a5}
+.rank-row.verify .rank-no{background:rgba(242,182,76,.16);color:var(--amber)}
+.rank-row.unavailable .rank-no{background:rgba(255,95,115,.12);color:#ff9ca8}
+.rank-title{flex:1;min-width:0}
+.rank-title b{display:block;font:700 12px 'Manrope',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-title small{display:block;font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.rank-reason{font-size:10.5px;line-height:1.5;color:#93a6bb;margin-top:6px;padding-left:29px}
+.rank-score{display:flex;align-items:center;gap:7px;margin:6px 0 0 29px;font-size:9.5px;color:#8ea2b9}
+.rank-score .score-track{flex:1;max-width:120px}
+.rank-score b{color:#c9d8e8;font:700 10px 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+
+/* ---------- Lower grids, cases, table ---------- */
+.lower-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.case-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:#0b1626;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;transition:border-color .16s,background .16s,transform .16s}
+.case-row:last-child{margin-bottom:0}
+.case-row:hover{border-color:#2c4566;background:#0d1a2c}
+.case-row.selected{border-color:rgba(79,216,210,.5);background:rgba(79,216,210,.06);box-shadow:inset 3px 0 0 var(--cyan)}
+.case-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center}
+.case-ic .ic{width:18px;height:18px}
+.case-main{min-width:0}
+.case-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font:700 12.5px 'Manrope',sans-serif}
+.case-title em{font-style:normal;color:var(--faint)}
+.case-sub{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);margin-top:4px}
+.case-sub .ic{width:11px;height:11px;color:var(--faint)}
+.case-sub b{font-weight:600;color:#c3d4e5}
+.case-eta{text-align:right;white-space:nowrap}
+.case-eta b{display:block;font:800 18px/1.1 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.case-eta small{display:block;color:var(--faint);font:700 8px 'Manrope',sans-serif;letter-spacing:.9px;text-transform:uppercase;margin-top:3px}
+.mini-bar{height:4px;border-radius:3px;background:#16273b;margin-top:6px;overflow:hidden}
+.mini-bar i{display:block;height:100%;border-radius:3px;background:var(--cyan);transition:width .5s linear}
+.table-scroll{overflow:auto}
+.table{width:100%;border-collapse:collapse;font-size:11.5px}
+.table th{text-align:left;color:#7288a1;font:700 9.5px 'Manrope',sans-serif;letter-spacing:.9px;text-transform:uppercase;padding:6px 7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+.table td{padding:10px 7px;border-bottom:1px solid rgba(28,44,66,.65);color:#cbd8e6;vertical-align:middle}
+.table tr:last-child td{border-bottom:0}
+.table .clickrow{cursor:pointer;transition:background .15s}
+.table .clickrow:hover{background:rgba(255,255,255,.03)}
+.h-name{font-weight:600;color:#e4edf7;font-size:11.5px;line-height:1.25}
+.h-area{display:block;color:var(--faint);font-size:10px;margin-top:2px}
+
+/* ---------- Facility / hospital view ---------- */
+.facility-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px;padding:15px 18px}
+.facility-id{display:flex;align-items:center;gap:13px;min-width:0}
+.facility-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(79,216,210,.11);color:var(--cyan);border:1px solid rgba(79,216,210,.25);flex-shrink:0}
+.facility-ic .ic{width:21px;height:21px}
+.facility-id h2{font:800 19px 'Manrope',sans-serif;letter-spacing:-.3px;margin-top:3px}
+.facility-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.facility-badges{display:flex;gap:6px;flex-wrap:wrap}
+.select-wrap{display:flex;align-items:center;gap:8px}
+.select-wrap span{font:700 9.5px 'Manrope',sans-serif;letter-spacing:.9px;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+.select-wrap select{width:auto;min-width:210px;padding-top:8px;padding-bottom:8px;font-size:12px}
+.hospital-grid,.incident-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.95fr);gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.incoming-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:11px;align-items:center;width:100%;text-align:left;background:#0b1626;border:1px solid var(--line);border-radius:11px;padding:10px 11px;margin-bottom:8px;transition:border-color .15s,background .15s}
+.incoming-row:last-child{margin-bottom:0}
+.incoming-row:hover{border-color:#2c4566;background:#0d1a2c}
+.incoming-row.selected{border-color:rgba(79,216,210,.5);background:rgba(79,216,210,.06)}
+.incoming-row .case-ic{width:34px;height:34px;border-radius:9px}
+.incoming-row .case-ic .ic{width:16px;height:16px}
+.incoming-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font:700 12px 'Manrope',sans-serif}
+.incoming-sub{font-size:10.5px;color:var(--muted);margin-top:3px}
+.incoming-eta{text-align:right;white-space:nowrap}
+.incoming-eta b{display:block;font:800 16px/1.1 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.incoming-eta small{display:block;font:700 8px 'Manrope',sans-serif;letter-spacing:.8px;text-transform:uppercase;color:var(--faint);margin-top:2px}
+.alert-card{border:1px solid rgba(79,216,210,.32);background:linear-gradient(150deg,rgba(79,216,210,.1),rgba(79,216,210,.015));border-radius:12px;padding:13px 14px;margin-bottom:13px}
+.alert-card.amber{border-color:rgba(242,182,76,.34);background:rgba(242,182,76,.07)}
+.alert-card.red{border-color:rgba(255,95,115,.36);background:rgba(255,95,115,.07)}
+.alert-card h3{font:800 17px 'Manrope',sans-serif;letter-spacing:-.2px;margin:5px 0 4px}
+.alert-card .sub{font-size:11.5px}
+.detail-meta{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+.detail-meta div{background:#0b1626;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.detail-meta small{display:block;font:700 8.5px 'Manrope',sans-serif;letter-spacing:.8px;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+.detail-meta b{font-weight:600;font-size:11.5px;color:#dbe7f4}
+.prep-list{display:flex;flex-direction:column;gap:6px}
+.prep-item{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:9px 10px;border:1px solid var(--line);background:#0b1626;border-radius:9px;font-size:11.5px;color:#c5d5e6}
+.prep-item .ic{width:13px;height:13px;margin-right:6px;color:var(--faint)}
+.prep-item.done .ic{color:var(--green)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid .full{grid-column:1/-1}
+.form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dirty-note{font-size:10.5px;color:var(--amber);display:flex;align-items:center;gap:5px;margin-top:8px}
+.form-hint{font-size:10.5px;color:var(--faint);line-height:1.55;margin-top:10px}
+.spec-grid{display:flex;flex-wrap:wrap;gap:6px}
+.spec-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:8px;border:1px solid var(--line2);background:#0b1626;color:#93a7bd;font-size:10.5px;font-weight:600;transition:border-color .15s,background .15s,color .15s}
+.spec-btn i{width:6px;height:6px;border-radius:50%;background:#4a5f78}
+.spec-btn.on{border-color:rgba(63,211,154,.4);background:rgba(63,211,154,.09);color:#a5ecd0}
+.spec-btn.on i{background:var(--green);box-shadow:0 0 6px rgba(63,211,154,.7)}
+.cap-row{display:flex;flex-wrap:wrap;gap:5px}
+.impact-list{display:flex;flex-direction:column;gap:7px}
+.impact-item{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);background:#0b1626;border-radius:9px;font-size:11px;line-height:1.5;color:#b9cadd}
+.impact-item .ic{width:14px;height:14px;margin-top:2px;color:var(--cyan);flex-shrink:0}
+.impact-item b{display:block;color:#e2ecf6;font-weight:700;font-size:11.5px}
+.impact-item.reassigned{border-color:rgba(242,182,76,.3)}
+.impact-item.reassigned .ic{color:var(--amber)}
+.impact-item.escalated{border-color:rgba(255,95,115,.34)}
+.impact-item.escalated .ic{color:var(--red)}
+
+/* ---------- Incident centre ---------- */
+.filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:14px 16px}
+.filters .fgroup{min-width:150px;margin:0}
+.filters .fgroup.search{flex:1;min-width:200px}
+.filters select,.filters input{padding-top:8px;padding-bottom:8px;font-size:12px}
+.search-box{position:relative}
+.search-box .ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--faint);pointer-events:none}
+.search-box input{padding-left:31px}
+.filter-count{margin-left:auto;color:var(--faint);font-size:11px;padding-bottom:9px;white-space:nowrap}
+.incident-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.incident-detail-head h2{font:800 18px 'Manrope',sans-serif;letter-spacing:-.2px;margin-top:3px}
+.incident-section{margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+.incident-section h3{display:flex;align-items:center;gap:6px;font:700 10.5px 'Manrope',sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#93a6bb;margin-bottom:9px}
+.incident-section h3 .ic{width:13px;height:13px;color:var(--cyan)}
+.note-box{background:#0b1626;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font-size:11.5px;line-height:1.55;color:#c5d5e6}
+.tl{position:relative;margin-left:5px;padding-left:18px;border-left:1px solid #27405a}
+.tl-item{position:relative;padding-bottom:13px}
+.tl-item:last-child{padding-bottom:0}
+.tl-ic{position:absolute;left:-28px;top:0;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:#0e1a2b;border:1px solid var(--line2);color:#9fb3c9}
+.tl-ic .ic{width:10px;height:10px}
+.tl-item b{display:block;font-size:11.5px;font-weight:700;line-height:1.35}
+.tl-item p{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:2px}
+.tl-item time{display:block;font:700 9px 'Manrope',sans-serif;letter-spacing:.5px;color:var(--faint);margin-top:3px;font-variant-numeric:tabular-nums}
+.action-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
+.guide-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+.guide-list li{display:flex;gap:9px;font-size:11.5px;line-height:1.5;color:#b6c7d9}
+.guide-list .gnum{width:18px;height:18px;border-radius:6px;background:#16273b;color:var(--cyan);font:800 9.5px 'Manrope',sans-serif;display:grid;place-items:center;flex-shrink:0;margin-top:1px}
+
+/* ---------- Modal, toast ---------- */
+.modal-back{position:fixed;inset:0;z-index:2000;display:none;align-items:flex-start;justify-content:center;padding:5vh 16px;background:rgba(2,6,12,.76);backdrop-filter:blur(5px);overflow:auto}
+.modal-back.show{display:flex}
+.modal{width:min(620px,100%);background:#0f1a2b;border:1px solid var(--line2);border-radius:16px;padding:22px;box-shadow:0 30px 90px rgba(0,0,0,.65)}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.modal-head h2{font:800 20px 'Manrope',sans-serif;letter-spacing:-.3px;margin-top:4px}
+.modal-head p{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:5px;max-width:480px}
+.form-note{display:flex;align-items:flex-start;gap:7px;margin-top:12px;padding:9px 10px;border-radius:9px;background:rgba(92,157,255,.07);border:1px solid rgba(92,157,255,.2);color:#a9c0dd;font-size:10.5px;line-height:1.5}
+.form-note .ic{width:13px;height:13px;color:var(--blue);margin-top:1px}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;min-height:28px}
+.extras{display:flex;flex-wrap:wrap;gap:14px;margin-top:9px}
+.check{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:#b9cadd;cursor:pointer}
+.check input{width:15px;height:15px;margin:0;accent-color:var(--cyan);padding:0}
+.check input:disabled+span{color:var(--faint)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.toast{position:fixed;right:22px;bottom:22px;z-index:3000;display:flex;align-items:center;gap:9px;max-width:min(420px,calc(100vw - 32px));background:#10261f;border:1px solid #2d7d63;color:#a9f2d3;padding:11px 14px;border-radius:10px;font-size:12px;line-height:1.45;box-shadow:0 16px 40px rgba(0,0,0,.5);opacity:0;transform:translateY(10px);transition:opacity .22s,transform .22s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.warn{background:#2a2113;border-color:#8a6a2c;color:#ffd58c}
+.toast.err{background:#2b161c;border-color:#7d3240;color:#ffb0ba}
+.toast .ic{width:15px;height:15px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#1d3047;border-radius:8px;border:2px solid var(--panel)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- Responsive ---------- */
+@media(max-width:1340px){
+.stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.stat{padding:13px 13px 12px}
+.stat-value{font-size:25px}
+.clock{display:none}
+}
+@media(max-width:1180px){
+.dispatch-grid,.hospital-grid,.incident-grid,.lower-grid{grid-template-columns:minmax(0,1fr)}
+.rank-list{max-height:360px}
+.profile div:not(.avatar){display:none}
+.profile{padding-left:0;border-left:0}
+.tabs{margin-left:0}
+}
+@media(max-width:960px){
+.topbar{height:auto;flex-wrap:wrap;padding:10px 16px;gap:10px}
+.tabs{order:3;width:100%;overflow-x:auto;padding-bottom:2px}
+.shell{padding:18px 16px 26px}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pagehead{flex-direction:column;align-items:flex-start;gap:12px}
+.mapwrap{min-height:340px}
+.notif-panel{right:-60px}
+}
+@media(max-width:680px){
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.status-chip span{display:none}
+.pagehead h1{font-size:23px}
+.mapwrap{min-height:300px}
+.map-legend{display:none}
+.map-chip{left:48px;font-size:8.5px}
+.form-grid,.detail-meta{grid-template-columns:1fr}
+.case-row{grid-template-columns:34px minmax(0,1fr) auto}
+.case-eta b{font-size:15px}
+.alloc-metrics{grid-template-columns:repeat(2,1fr)}
+.track-main{align-items:flex-start;flex-direction:column}
+.track-eta{text-align:left}
+.profile{display:none}
+.filters{padding:12px}
+.filters .fgroup{min-width:calc(50% - 6px);flex:1}
+.filter-count{margin-left:0;padding-bottom:0}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+<symbol id="i-hospital" viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/><path d="M12 7v4M10 9h4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 22l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-ambulance" viewBox="0 0 24 24"><path d="M3 16V7h11v9"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M8 10h3M9.5 8.5v3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8L7 4Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+<symbol id="i-forward" viewBox="0 0 24 24"><path d="M5 4l9 8-9 8V4Z"/><path d="M19 5v14"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h6a4 4 0 0 0 0-8h-2a4 4 0 0 1 0-8h6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18V7M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="10" r="2"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 12h16a3 3 0 1 1-3 3"/><path d="M3 16h6a3 3 0 1 1-3 3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></symbol>
+<symbol id="i-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-baby" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M10 8h.01M14 8h.01M10 11a3 3 0 0 0 4 0M12 14v3M8 21h8"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo"><svg class="ic" style="stroke-width:2.6"><use href="#i-plus"/></svg></div>
+    <div><strong>MediRoute</strong><small>EMERGENCY COORDINATION</small></div>
+  </div>
+  <nav class="tabs" aria-label="Workspace">
+    <button class="tab active" data-view="dispatcher"><svg class="ic"><use href="#i-grid"/></svg><span>Dispatcher</span></button>
+    <button class="tab" data-view="hospital"><svg class="ic"><use href="#i-hospital"/></svg><span>Hospital operations</span></button>
+    <button class="tab" data-view="incidents"><svg class="ic"><use href="#i-list"/></svg><span>Incident centre</span></button>
+  </nav>
+  <div class="topright">
+    <span class="status-chip" title="Demo environment: simulated data only"><i></i><span>Operational · Demo mode</span></span>
+    <div class="notif-wrap">
+      <button class="icon-btn" data-action="toggle-notifs" aria-label="Notifications" title="Notifications"><svg class="ic"><use href="#i-bell"/></svg><span class="badge hidden" id="notifBadge">0</span></button>
+      <div class="notif-panel" id="notifPanel" aria-label="Notification centre">
+        <div class="notif-head"><h3>Notifications</h3><button class="link-btn" data-action="mark-all-read">Mark all read</button></div>
+        <div class="notif-list" id="notifList"></div>
+      </div>
+    </div>
+    <div class="clock" id="clock"><b>--:--:--</b><small>--</small></div>
+    <div class="profile"><span class="avatar">AD</span><div><b>Demo dispatcher</b><small>108 Control · Mumbai</small></div></div>
+  </div>
+</header>
+
+<main class="shell">
+  <div class="pagehead">
+    <div><div class="eyebrow" id="pageEyebrow">MUMBAI EMERGENCY NETWORK · DEMO</div><h1 id="pageTitle">Dispatcher overview</h1><p id="pageSub">One coordinated view from emergency call to hospital handover.</p></div>
+    <button class="btn primary" data-action="new-emergency"><svg class="ic"><use href="#i-plus"/></svg>New emergency</button>
+  </div>
+
+  <section id="view-dispatcher" class="view active">
+    <div class="stats" id="statsRow"></div>
+    <div class="dispatch-grid">
+      <div class="card map-card">
+        <div class="cardhead"><div><h2>Live operations map</h2><div class="sub">Mumbai network · simulated vehicle positions, scenes and routes</div></div><span class="pill cyan"><svg class="ic"><use href="#i-activity"/></svg>Simulated tracking</span></div>
+        <div class="mapwrap">
+          <div id="map"></div>
+          <div class="map-chip"><i></i>SIMULATED GEOGRAPHY · DEMO DATA</div>
+          <div class="map-tools">
+            <button class="tool-btn" data-action="fit-network" title="Fit the full network in view"><svg class="ic"><use href="#i-fit"/></svg>Fit</button>
+            <button class="tool-btn" data-action="focus-case" title="Focus the selected case route"><svg class="ic"><use href="#i-target"/></svg>Case</button>
+            <button class="tool-btn active" data-action="toggle-routes" id="routeToggle" title="Show or hide routes"><svg class="ic"><use href="#i-route"/></svg>Routes</button>
+          </div>
+          <div class="map-legend">
+            <span><i class="lg-dot" style="background:var(--green)"></i>Operational</span>
+            <span><i class="lg-dot" style="background:var(--amber)"></i>Limited / verify</span>
+            <span><i class="lg-dot" style="background:var(--red)"></i>ED diverting</span>
+            <span><i class="lg-dot ring"></i>Destination</span>
+            <span><i class="lg-dot sq"></i>Ambulance</span>
+            <span><i class="lg-dot diamond"></i>Incident scene</span>
+            <span><i class="lg-line"></i>Active route</span>
+          </div>
+        </div>
+        <div class="trackbar" id="trackBar"></div>
+      </div>
+      <div class="card alloc-card">
+        <div class="cardhead"><div><h2>Hospital allocation engine</h2><div class="sub">Requirements → hard filter → readiness → rank → auto-allocate</div></div><span class="pill green" id="allocPill">Explainable</span></div>
+        <div id="allocationPanel"></div>
+      </div>
+    </div>
+    <div class="lower-grid">
+      <div class="card">
+        <div class="cardhead"><div><h2>Active incidents</h2><div class="sub">Select a case to update the map and allocation explanation</div></div><button class="btn ghost small" data-action="goto-incidents">View all<svg class="ic"><use href="#i-arrow"/></svg></button></div>
+        <div id="activeIncidents"></div>
+      </div>
+      <div class="card">
+        <div class="cardhead"><div><h2>Network readiness</h2><div class="sub">Demo readiness feed · click a facility to open its console</div></div><span class="pill muted" id="readinessPill">8 FACILITIES</span></div>
+        <div class="table-scroll"><table class="table"><thead><tr><th>Facility</th><th>ICU</th><th>ED</th><th>Traffic</th><th>Feed</th><th>Status</th></tr></thead><tbody id="readinessRows"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+  <section id="view-hospital" class="view">
+    <div class="card facility-bar">
+      <div class="facility-id">
+        <span class="facility-ic"><svg class="ic"><use href="#i-hospital"/></svg></span>
+        <div><div class="eyebrow">RECEIVING FACILITY · DEMO CONSOLE</div><h2 id="facilityName">Harborview Medical Centre</h2><div class="sub" id="facilitySub">Sion · last report just now</div></div>
+      </div>
+      <div class="facility-controls">
+        <div class="facility-badges" id="facilityBadges"></div>
+        <label class="select-wrap"><span>Facility</span><select id="hospitalSelect" aria-label="Select hospital"></select></label>
+      </div>
+    </div>
+    <div class="stats" id="hospitalStats"></div>
+    <div class="hospital-grid">
+      <div class="stack">
+        <div class="card"><div class="cardhead"><div><h2>Incoming ambulances</h2><div class="sub">Cases currently allocated to this facility</div></div><span class="pill cyan" id="incomingPill">0 INBOUND</span></div><div id="incomingList"></div></div>
+        <div class="card" id="incomingDetailCard"><div id="incomingDetail"></div></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="cardhead"><div><h2>Hospital readiness management</h2><div class="sub">Update demo resources — allocation responds immediately on save</div></div><span class="pill amber" id="dirtyPill">DEMO FEED</span></div>
+          <div id="readinessForm"></div>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><h2>Allocation impact</h2><div class="sub">How your last readiness update changed active allocations</div></div><span class="pill muted" id="impactPill">NO UPDATE YET</span></div>
+          <div id="impactPanel"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-incidents" class="view">
+    <div class="card filters">
+      <div class="fgroup"><label for="fStatus">Status</label><select id="fStatus"><option value="all">All statuses</option><option value="active">Active cases</option><option value="responding">Responding</option><option value="transporting">Transporting</option><option value="preparing">Preparing handover</option><option value="arrived">Arrived</option><option value="awaiting">Awaiting ambulance</option><option value="escalated">Escalation required</option></select></div>
+      <div class="fgroup"><label for="fCategory">Category</label><select id="fCategory"><option value="all">All categories</option><option value="cardiac">Cardiac emergency</option><option value="trauma">Major trauma</option><option value="stroke">Stroke</option><option value="obstetric">Obstetric emergency</option><option value="respiratory">Respiratory emergency</option><option value="general">General emergency</option></select></div>
+      <div class="fgroup search"><label for="fSearch">Search</label><div class="search-box"><svg class="ic"><use href="#i-search"/></svg><input id="fSearch" type="search" placeholder="Incident ID, location or hospital" autocomplete="off"></div></div>
+      <div class="filter-count" id="filterCount">Showing 3 of 3 cases</div>
+    </div>
+    <div class="incident-grid">
+      <div class="card"><div class="cardhead"><div><h2>Incident register</h2><div class="sub">All demo emergencies · select a row to open its record</div></div><span class="pill muted" id="registerPill">DEMO</span></div><div id="incidentList"></div></div>
+      <div class="stack">
+        <div class="card" id="incidentDetailCard"><div id="incidentDetail"></div></div>
+        <div class="card">
+          <div class="cardhead"><div><h2>Simulation controls</h2><div class="sub">All movement, GPS and traffic data are demo simulations</div></div><span class="pill amber">DEMO ONLY</span></div>
+          <div class="action-row" style="margin-top:0">
+            <button class="btn secondary small" data-action="toggle-sim" id="simToggleBtn"><svg class="ic"><use href="#i-pause"/></svg>Pause tracking</button>
+            <button class="btn ghost small" data-action="reset-demo"><svg class="ic"><use href="#i-refresh"/></svg>Reset demo</button>
+          </div>
+          <div class="incident-section">
+            <h3><svg class="ic"><use href="#i-target"/></svg>Suggested demo sequence</h3>
+            <ol class="guide-list">
+              <li><span class="gnum">1</span><span>Open an active case and check why the nearest hospital was rejected or ranked lower.</span></li>
+              <li><span class="gnum">2</span><span>Register a new emergency. Watch the hard filter, readiness check, ranking and automatic allocation.</span></li>
+              <li><span class="gnum">3</span><span>In Hospital operations, set ICU beds to 0 and save. Watch controlled reassessment move the case to another hospital.</span></li>
+              <li><span class="gnum">4</span><span>Use “Simulate road disruption” to see a reroute, updated ETA and new notifications.</span></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot"><span>MediRoute demo environment — no live emergency service, GPS, traffic feed or patient data is connected. All hospital readiness, ambulance positions, ETAs and traffic events are simulated.</span><span>Clinical rules are configurable demo rules, not medical protocols.</span></footer>
+</main>
+
+<div class="modal-back" id="modal" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <div><div class="eyebrow">DISPATCH INTAKE</div><h2 id="modalTitle">Register emergency</h2><p>Enter the dispatch information. MediRoute identifies mandatory clinical needs, filters hospitals, verifies readiness, ranks eligible options and allocates automatically.</p></div>
+      <button class="icon-btn" data-action="close-modal" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="regForm" novalidate>
+      <div class="form-grid">
+        <div class="field"><label for="regPatient">Patient name or anonymous ID <span>optional</span></label><input id="regPatient" maxlength="40" placeholder="Leave blank for anonymous patient ID" autocomplete="off"></div>
+        <div class="field"><label for="regAge">Age <span>optional</span></label><input id="regAge" type="number" min="0" max="120" placeholder="—"></div>
+        <div class="field"><label for="regCategory">Emergency category</label><select id="regCategory"><option value="cardiac">Cardiac emergency</option><option value="trauma">Major trauma</option><option value="stroke">Stroke</option><option value="obstetric">Obstetric emergency</option><option value="respiratory">Respiratory emergency</option><option value="general">General emergency</option></select></div>
+        <div class="field"><label for="regPriority">Priority</label><select id="regPriority"><option>Critical</option><option>High</option><option>Urgent</option></select></div>
+        <div class="field"><label for="regArea">Patient location</label><select id="regArea"></select></div>
+        <div class="field"><label for="regLandmark">Landmark / address <span>optional</span></label><input id="regLandmark" maxlength="80" placeholder="e.g. Near station gate 2" autocomplete="off"></div>
+        <div class="field full">
+          <label>Required clinical capabilities <span>from demo rule · mandatory</span></label>
+          <div class="chip-row" id="regRequired"></div>
+          <div class="extras">
+            <label class="check"><input type="checkbox" id="extraIcu"><span>Add ICU bed requirement</span></label>
+            <label class="check"><input type="checkbox" id="extraVent"><span>Add ventilator requirement</span></label>
+          </div>
+        </div>
+        <div class="field full"><label for="regNote">Additional notes <span>optional</span></label><textarea id="regNote" rows="2" maxlength="240" placeholder="Short dispatch observation"></textarea></div>
+      </div>
+      <div class="form-note"><svg class="ic"><use href="#i-shield"/></svg><span>Do not enter real patient identifiers. This demo uses simulated hospital readiness and does not connect to emergency services.</span></div>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-action="close-modal">Cancel</button><button type="submit" class="btn primary"><svg class="ic"><use href="#i-target"/></svg>Run allocation</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =========================================================
+   MediRoute demo engine — all data below is simulated demo data
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const IC = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+const pad2 = n => String(n).padStart(2, '0');
+const fmtTime = ts => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+const ago = ts => { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); return m <= 0 ? 'just now' : m + ' min ago'; };
+
+const AREAS = {
+  'Dadar': [19.018, 72.844], 'Worli': [19.021, 72.822], 'Bandra West': [19.059, 72.829], 'Bandra East': [19.065, 72.848],
+  'Sion': [19.040, 72.863], 'Kurla West': [19.072, 72.879], 'Chembur': [19.052, 72.900], 'Andheri East': [19.113, 72.869],
+  'Andheri West': [19.119, 72.836], 'Vile Parle': [19.100, 72.847], 'Powai': [19.115, 72.902], 'Ghatkopar': [19.083, 72.911],
+  'Malad': [19.186, 72.848], 'Borivali': [19.230, 72.856]
+};
+const CAP_LABELS = { cardiac: 'Cardiac centre', trauma: 'Trauma centre', stroke: 'Stroke unit', obstetric: 'Obstetric unit', respiratory: 'Respiratory unit', general: 'Emergency dept' };
+const SPEC_LABELS = { cardio: 'Cardiology', neuro: 'Neurology', trauma: 'Trauma surgery', pulmo: 'Pulmonology', obst: 'Obstetrics' };
+const ED_LABELS = { ready: 'Ready', busy: 'High load', diverting: 'Diverting' };
+const TRAFFIC_MULT = { Light: 1.0, Moderate: 1.15, Heavy: 1.38 };
+const RULES = {
+  cardiac: { label: 'Cardiac emergency', short: 'Cardiac', icon: 'heart', tone: 'red', caps: ['cardiac'], spec: ['cardio'], beds: 1, vents: 0,
+    prep: ['Emergency team alerted', 'Cardiology team notified', 'Resuscitation bay prepared'] },
+  trauma: { label: 'Major trauma', short: 'Trauma', icon: 'alert', tone: 'amber', caps: ['trauma'], spec: ['trauma'], beds: 1, vents: 0,
+    prep: ['Trauma team activated', 'Resuscitation bay prepared', 'Blood bank notified'] },
+  stroke: { label: 'Stroke', short: 'Stroke', icon: 'activity', tone: 'blue', caps: ['stroke'], spec: ['neuro'], beds: 1, vents: 0,
+    prep: ['Stroke team alerted', 'CT suite prepared', 'Thrombolysis protocol ready'] },
+  obstetric: { label: 'Obstetric emergency', short: 'Obstetric', icon: 'baby', tone: 'amber', caps: ['obstetric'], spec: ['obst'], beds: 1, vents: 0,
+    prep: ['Obstetric team notified', 'Delivery suite prepared', 'Neonatal support alerted'] },
+  respiratory: { label: 'Respiratory emergency', short: 'Respiratory', icon: 'wind', tone: 'cyan', caps: ['respiratory'], spec: ['pulmo'], beds: 1, vents: 1,
+    prep: ['Respiratory team notified', 'Ventilator prepared', 'Isolation bay prepared'] },
+  general: { label: 'General emergency', short: 'General', icon: 'plus-circle', tone: 'green', caps: ['general'], spec: [], beds: 0, vents: 0,
+    prep: ['Emergency team alerted', 'Assessment bay prepared', 'Triage team notified'] }
+};
+const EVENT_META = {
+  registered: { icon: 'plus-circle', tone: 'blue' }, allocation: { icon: 'target', tone: 'cyan' }, ambulance: { icon: 'ambulance', tone: 'cyan' },
+  prealert: { icon: 'send', tone: 'green' }, readiness: { icon: 'shield', tone: 'amber' }, traffic: { icon: 'alert', tone: 'red' },
+  eta: { icon: 'clock', tone: 'amber' }, reassessment: { icon: 'refresh', tone: 'amber' }, arrival: { icon: 'check', tone: 'green' },
+  prep: { icon: 'check', tone: 'green' }, escalate: { icon: 'alert', tone: 'red' }
+};
+const HOSPITAL_SEED = [
+  { id: 'H01', name: 'Harborview Medical Centre', area: 'Sion', lat: 19.043, lng: 72.862, caps: { cardiac: 1, trauma: 1, stroke: 1, obstetric: 0, respiratory: 1, general: 1 }, spec: { cardio: 1, neuro: 1, trauma: 1, pulmo: 1, obst: 0 }, icu: 4, vents: 6, ed: 'ready', traffic: 'Moderate', fresh: true, updatedMin: 2 },
+  { id: 'H02', name: 'Western Metro Hospital', area: 'Andheri', lat: 19.119, lng: 72.846, caps: { cardiac: 1, trauma: 0, stroke: 0, obstetric: 1, respiratory: 0, general: 1 }, spec: { cardio: 1, neuro: 0, trauma: 0, pulmo: 0, obst: 1 }, icu: 0, vents: 2, ed: 'busy', traffic: 'Heavy', fresh: true, updatedMin: 1 },
+  { id: 'H03', name: 'CityCare General', area: 'Bandra', lat: 19.055, lng: 72.832, caps: { cardiac: 0, trauma: 1, stroke: 1, obstetric: 1, respiratory: 1, general: 1 }, spec: { cardio: 0, neuro: 1, trauma: 1, pulmo: 1, obst: 1 }, icu: 3, vents: 3, ed: 'ready', traffic: 'Moderate', fresh: true, updatedMin: 3 },
+  { id: 'H04', name: 'Northstar Institute', area: 'Vile Parle', lat: 19.101, lng: 72.852, caps: { cardiac: 1, trauma: 1, stroke: 1, obstetric: 1, respiratory: 1, general: 1 }, spec: { cardio: 1, neuro: 1, trauma: 1, pulmo: 1, obst: 1 }, icu: 5, vents: 8, ed: 'ready', traffic: 'Light', fresh: true, updatedMin: 1 },
+  { id: 'H05', name: 'Eastside Emergency Hospital', area: 'Ghatkopar', lat: 19.086, lng: 72.908, caps: { cardiac: 1, trauma: 1, stroke: 0, obstetric: 1, respiratory: 1, general: 1 }, spec: { cardio: 1, neuro: 0, trauma: 1, pulmo: 1, obst: 1 }, icu: 2, vents: 3, ed: 'busy', traffic: 'Heavy', fresh: false, updatedMin: 18 },
+  { id: 'H06', name: 'Lakeshore Specialty', area: 'Powai', lat: 19.118, lng: 72.907, caps: { cardiac: 1, trauma: 1, stroke: 1, obstetric: 0, respiratory: 1, general: 1 }, spec: { cardio: 1, neuro: 1, trauma: 1, pulmo: 1, obst: 0 }, icu: 2, vents: 4, ed: 'ready', traffic: 'Moderate', fresh: true, updatedMin: 2 },
+  { id: 'H07', name: 'Southline Medical', area: 'Worli', lat: 19.017, lng: 72.817, caps: { cardiac: 1, trauma: 1, stroke: 1, obstetric: 1, respiratory: 1, general: 1 }, spec: { cardio: 1, neuro: 1, trauma: 1, pulmo: 1, obst: 1 }, icu: 1, vents: 2, ed: 'busy', traffic: 'Heavy', fresh: true, updatedMin: 4 },
+  { id: 'H08', name: 'Harbour Community Hospital', area: 'Kurla', lat: 19.072, lng: 72.884, caps: { cardiac: 1, trauma: 1, stroke: 1, obstetric: 1, respiratory: 1, general: 1 }, spec: { cardio: 1, neuro: 1, trauma: 1, pulmo: 1, obst: 1 }, icu: 2, vents: 2, ed: 'ready', traffic: 'Heavy', fresh: false, updatedMin: 22 }
+];
+const AMB_SEED = [
+  { id: 'AMB-01', callsign: 'MH-02-AX-108', type: 'ALS', lat: 19.018, lng: 72.844, area: 'Dadar', status: 'assigned', incidentId: 'MR-24018' },
+  { id: 'AMB-02', callsign: 'MH-02-BQ-214', type: 'ALS', lat: 19.052, lng: 72.900, area: 'Chembur', status: 'assigned', incidentId: 'MR-24017' },
+  { id: 'AMB-03', callsign: 'MH-01-CT-091', type: 'ALS', lat: 19.017, lng: 72.817, area: 'Worli', status: 'assigned', incidentId: 'MR-24016' },
+  { id: 'AMB-04', callsign: 'MH-02-DE-118', type: 'BLS', lat: 19.119, lng: 72.836, area: 'Andheri', status: 'available', incidentId: null },
+  { id: 'AMB-05', callsign: 'MH-02-FG-205', type: 'ALS', lat: 19.059, lng: 72.829, area: 'Bandra', status: 'available', incidentId: null },
+  { id: 'AMB-06', callsign: 'MH-02-HJ-330', type: 'ALS', lat: 19.043, lng: 72.862, area: 'Sion', status: 'available', incidentId: null },
+  { id: 'AMB-07', callsign: 'MH-02-KL-407', type: 'BLS', lat: 19.117, lng: 72.905, area: 'Powai', status: 'available', incidentId: null },
+  { id: 'AMB-08', callsign: 'MH-02-MN-512', type: 'ALS', lat: 19.086, lng: 72.908, area: 'Ghatkopar', status: 'available', incidentId: null }
+];
+
+let hospitals = [], ambulances = [], incidents = [], events = [], seq = 24018, eventSeq = 1000;
+let state = { view: 'dispatcher', selectedId: null, simRunning: true, hospitalViewId: 'H01', selectedIncomingId: null, notifOpen: false, filters: { status: 'all', category: 'all', q: '' }, form: null, impact: null };
+let map = null, L_hosp = null, L_routes = null, L_scenes = null, L_ambs = null, ambMarkerById = {};
+
+/* ---------- Helpers & geometry ---------- */
+function distKm(a, b) {
+  const R = 6371, dLat = (b[0] - a[0]) * Math.PI / 180, dLng = (b[1] - a[1]) * Math.PI / 180;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+const roadKm = (a, b) => distKm(a, b) * 1.20;
+const travelMin = (a, b, traffic) => Math.max(0, roadKm(a, b) / 30 * 60 * (TRAFFIC_MULT[traffic] || 1.15));
+const getHospital = id => hospitals.find(h => h.id === id) || null;
+const getAmb = id => ambulances.find(a => a.id === id) || null;
+const getIncident = id => incidents.find(i => i.id === id) || null;
+const selectedIncident = () => getIncident(state.selectedId) || incidents[0] || null;
+
+function hospitalStatus(h) {
+  if (!h.fresh) return { key: 'verify', label: 'Verification needed', cls: 'amber' };
+  if (h.ed === 'diverting') return { key: 'diverting', label: 'ED diverting', cls: 'red' };
+  if (h.ed === 'busy' || h.icu === 0) return { key: 'limited', label: 'Limited capacity', cls: 'amber' };
+  return { key: 'operational', label: 'Operational', cls: 'green' };
+}
+function requirementsFor(inc) {
+  const rule = RULES[inc.category];
+  const ex = inc.extras || {};
+  return { rule, caps: [...rule.caps], spec: [...rule.spec], beds: Math.max(rule.beds, ex.icu ? 1 : 0), vents: Math.max(rule.vents, ex.vent ? 1 : 0) };
+}
+function requirementList(req) {
+  const out = [];
+  req.caps.forEach(c => out.push(CAP_LABELS[c]));
+  req.spec.forEach(s => out.push(SPEC_LABELS[s] + ' specialist on duty'));
+  if (req.beds > 0) out.push(req.beds === 1 ? 'ICU bed' : req.beds + ' ICU beds');
+  if (req.vents > 0) out.push(req.vents === 1 ? 'Ventilator' : req.vents + ' ventilators');
+  return out;
+}
+function evaluateIncident(inc) {
+  const scene = inc.scene;
+  const req = requirementsFor(inc);
+  const rows = hospitals.map(h => {
+    const pos = [h.lat, h.lng];
+    const km = +roadKm(scene, pos).toFixed(1);
+    const eta = Math.max(3, Math.round(travelMin(scene, pos, h.traffic)));
+    const missingCaps = req.caps.filter(c => !h.caps[c]);
+    const missingSpec = req.spec.filter(s => !h.spec[s]);
+    let kind = 'eligible', badge = 'Eligible', why = '', failures = [];
+    if (missingCaps.length) {
+      kind = 'excluded'; badge = 'Excluded';
+      failures = missingCaps.map(c => 'No ' + CAP_LABELS[c].toLowerCase());
+      why = 'Mandatory capability missing: ' + missingCaps.map(c => CAP_LABELS[c]).join(', ') + '. Cannot meet this clinical need.';
+    } else if (missingSpec.length) {
+      kind = 'excluded'; badge = 'Excluded';
+      failures = missingSpec.map(s => 'No ' + SPEC_LABELS[s].toLowerCase() + ' specialist on duty');
+      why = 'Required specialist not on duty: ' + missingSpec.map(s => SPEC_LABELS[s]).join(', ') + '.';
+    } else if (!h.fresh) {
+      kind = 'verify'; badge = 'Verify';
+      failures = ['Readiness feed ' + ago(h.updatedAt) + ' — verification required'];
+      why = 'Readiness feed is ' + ago(h.updatedAt) + '. Stale data is not treated as confirmed availability.';
+    } else if (h.ed === 'diverting') {
+      kind = 'unavailable'; badge = 'Unavailable';
+      failures = ['Emergency dept is diverting'];
+      why = 'Emergency department is diverting and not accepting new emergency cases.';
+    } else if (req.beds > 0 && h.icu < req.beds) {
+      kind = 'unavailable'; badge = 'Unavailable';
+      failures = ['No ICU bed available'];
+      why = 'No ICU bed available for this patient.';
+    } else if (req.vents > 0 && h.vents < req.vents) {
+      kind = 'unavailable'; badge = 'Unavailable';
+      failures = ['No ventilator available'];
+      why = 'Ventilator support is required, but none is available.';
+    }
+    const row = { h, km, eta, kind, badge, why, failures, score: 0, scoreItems: null };
+    if (kind === 'eligible') {
+      const items = {
+        travel: Math.max(0, 40 - eta * 1.3),
+        capability: 20,
+        readiness: (h.ed === 'ready' ? 10 : 5) + 6 + 4,
+        resources: Math.min(10, h.icu * 2 + h.vents * 0.6),
+        route: ({ Light: 10, Moderate: 6, Heavy: 2 })[h.traffic]
+      };
+      row.scoreItems = items;
+      row.score = +Object.keys(items).reduce((a, k) => a + items[k], 0).toFixed(1);
+    }
+    return row;
+  });
+  const nearest = rows.reduce((a, b) => (b.km < a.km ? b : a), rows[0]);
+  const order = { eligible: 0, verify: 1, unavailable: 2, excluded: 3 };
+  rows.sort((a, b) => order[a.kind] - order[b.kind] || (a.kind === 'eligible' ? (b.score - a.score || a.eta - b.eta) : (a.eta - b.eta || b.score - a.score)));
+  const eligible = rows.filter(r => r.kind === 'eligible');
+  const fastestEligible = eligible.length ? eligible.reduce((a, b) => (b.eta < a.eta ? b : a), eligible[0]) : null;
+  rows.forEach(r => { r.isNearest = r.h.id === nearest.h.id; r.isFastestEligible = !!fastestEligible && r.h.id === fastestEligible.h.id; });
+  return { rows, eligible, selected: eligible[0] || null, req, nearest };
+}
+function makeSnapshot(res) {
+  const count = k => res.rows.filter(r => r.kind === k).length;
+  return {
+    at: Date.now(),
+    selectedId: res.selected ? res.selected.h.id : null,
+    req: { caps: [...res.req.caps], spec: [...res.req.spec], beds: res.req.beds, vents: res.req.vents },
+    nearest: res.nearest ? { id: res.nearest.h.id, name: res.nearest.h.name, kind: res.nearest.kind, badge: res.nearest.badge, km: res.nearest.km, score: res.nearest.score, why: res.nearest.why, failures: [...res.nearest.failures] } : null,
+    counts: { eligible: res.eligible.length, verify: count('verify'), unavailable: count('unavailable'), excluded: count('excluded') },
+    rows: res.rows.map(r => ({ id: r.h.id, name: r.h.name, area: r.h.area, kind: r.kind, badge: r.badge, why: r.why, failures: [...r.failures], eta: r.eta, km: r.km, score: r.score, scoreItems: r.scoreItems ? { ...r.scoreItems } : null, isNearest: r.isNearest, isFastestEligible: r.isFastestEligible }))
+  };
+}
+function detourPoint(a, b) {
+  const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const dLat = b[0] - a[0], dLng = b[1] - a[1];
+  return [mid[0] - dLng * 0.22, mid[1] + dLat * 0.22];
+}
+function incidentTiming(inc) {
+  const h = getHospital(inc.hospitalId);
+  if (!h) return { leg1: 0, leg2: 0, total: 0, direct: inc.mode === 'direct' };
+  const dest = [h.lat, h.lng];
+  const delay = inc.delay || 0;
+  if (inc.mode === 'direct') {
+    const leg2 = Math.max(2, travelMin(inc.origin, dest, h.traffic)) + delay;
+    return { leg1: 0, leg2, total: leg2, direct: true };
+  }
+  const same = Math.abs(inc.origin[0] - inc.scene[0]) < 1e-6 && Math.abs(inc.origin[1] - inc.scene[1]) < 1e-6;
+  const leg1 = same ? 0 : travelMin(inc.origin, inc.scene, 'Moderate');
+  const leg2 = Math.max(3, Math.round(travelMin(inc.scene, dest, h.traffic))) + delay;
+  return { leg1, leg2, total: leg1 + leg2, direct: false };
+}
+function routeFor(inc) {
+  const h = getHospital(inc.hospitalId);
+  if (!h) return null;
+  const dest = [h.lat, h.lng];
+  const timing = incidentTiming(inc);
+  if (inc.mode === 'direct') {
+    const leg2 = inc.detour ? [inc.origin, detourPoint(inc.origin, dest), dest] : [inc.origin, dest];
+    return { leg1: [], leg2, timing };
+  }
+  const leg1 = [inc.origin, inc.scene];
+  const leg2 = inc.detour ? [inc.scene, detourPoint(inc.scene, dest), dest] : [inc.scene, dest];
+  return { leg1, leg2, timing };
+}
+function pointAlong(pts, f) {
+  if (!pts || !pts.length) return null;
+  if (pts.length === 1) return pts[0];
+  const segs = []; let total = 0;
+  for (let j = 1; j < pts.length; j++) { const d = distKm(pts[j - 1], pts[j]); segs.push(d); total += d; }
+  if (total === 0) return pts[pts.length - 1];
+  let target = f * total;
+  for (let j = 0; j < segs.length; j++) {
+    if (target <= segs[j] || j === segs.length - 1) {
+      const t = segs[j] === 0 ? 0 : Math.min(1, target / segs[j]);
+      return [pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t];
+    }
+    target -= segs[j];
+  }
+  return pts[pts.length - 1];
+}
+function positionOnRoute(inc) {
+  const r = routeFor(inc);
+  if (!r) return null;
+  const t = r.timing;
+  const p = Math.max(0, Math.min(1, (inc.progress || 0) / 100));
+  if (t.total <= 0) return r.leg2[r.leg2.length - 1];
+  const elapsed = p * t.total;
+  if (!t.direct && t.leg1 > 0 && elapsed <= t.leg1) return pointAlong(r.leg1, elapsed / t.leg1);
+  const f = t.leg2 > 0 ? Math.min(1, Math.max(0, (elapsed - t.leg1) / t.leg2)) : 1;
+  return pointAlong(r.leg2, f);
+}
+function incidentEta(inc) {
+  if (inc.status === 'Arrived') return 0;
+  if (!inc.hospitalId || !getHospital(inc.hospitalId)) return null;
+  const t = incidentTiming(inc);
+  if (!(t.total > 0)) return null;
+  return Math.max(0, Math.round(t.total * (1 - (inc.progress || 0) / 100)));
+}
+function statusForProgress(inc) {
+  if (inc.status === 'Escalation required' && !inc.hospitalId) return 'Escalation required';
+  if (!inc.hospitalId) return 'Awaiting ambulance';
+  if (!inc.ambulanceId) return 'Awaiting ambulance';
+  if ((inc.progress || 0) >= 100) return 'Arrived';
+  const t = incidentTiming(inc);
+  const p = inc.progress || 0;
+  if (p >= 75) return 'Preparing handover';
+  if (t.leg1 > 0 && !t.direct && (p * t.total / 100) < t.leg1) return 'Responding';
+  return 'Transporting';
+}
+function etaText(inc) { const e = incidentEta(inc); return e == null ? '—' : (inc.status === 'Arrived' ? 'Arrived' : e + ' min'); }
+
+/* ---------- Events ---------- */
+function addEvent(type, title, desc, incidentId, opts) {
+  opts = opts || {};
+  const ts = opts.ts || Date.now();
+  const ev = { id: ++eventSeq, ts, time: fmtTime(ts), type, title, desc, incidentId: incidentId || null, notify: opts.notify !== false, read: opts.read === true, hospitalId: opts.hospitalId || null };
+  events.push(ev);
+  return ev;
+}
+const eventsFor = id => events.filter(e => e.incidentId === id).sort((a, b) => a.ts - b.ts || a.id - b.id);
+const notifications = () => events.filter(e => e.notify).sort((a, b) => b.ts - a.ts || b.id - a.id);
+
+/* ---------- Seeding ---------- */
+function seedAll() {
+  const now = Date.now();
+  hospitals = clone(HOSPITAL_SEED).map(h => { h.updatedAt = now - (h.updatedMin || 1) * 60000; return h; });
+  ambulances = clone(AMB_SEED);
+  incidents = []; events = []; eventSeq = 1000; seq = 24018;
+  const seeds = [
+    { id: 'MR-24018', category: 'cardiac', area: 'Dadar', priority: 'Critical', agoMin: 12, age: 58, note: 'Chest pain reported; cardiac assessment required', progress: 12, ambId: 'AMB-01', prep: [true, true, false] },
+    { id: 'MR-24017', category: 'trauma', area: 'Chembur', priority: 'High', agoMin: 18, age: 34, note: 'Road traffic incident; trauma team required', progress: 42, ambId: 'AMB-02', prep: [true, true, false] },
+    { id: 'MR-24016', category: 'stroke', area: 'Worli', priority: 'Critical', agoMin: 24, age: 71, note: 'Sudden weakness; stroke pathway required', progress: 76, ambId: 'AMB-03', prep: [true, false, false] }
+  ];
+  seeds.forEach(seedIncident);
+  events.sort((a, b) => a.ts - b.ts || a.id - b.id);
+  state.selectedId = incidents[0] ? incidents[0].id : null;
+  state.hospitalViewId = 'H01';
+  state.selectedIncomingId = null;
+  state.form = null;
+  state.impact = null;
+  state.notifOpen = false;
+  state.simRunning = true;
+  state.filters = { status: 'all', category: 'all', q: '' };
+}
+function seedIncident(s) {
+  const scene = [...AREAS[s.area]];
+  const amb = getAmb(s.ambId);
+  const createdAt = Date.now() - s.agoMin * 60000;
+  const inc = {
+    id: s.id, category: s.category, priority: s.priority, patient: 'Anonymous · PT-' + s.id.slice(-5), age: s.age, area: s.area, landmark: '',
+    scene, note: s.note, extras: { icu: false, vent: false }, createdAt, hospitalId: null, ambulanceId: null, origin: [...scene], mode: 'full',
+    progress: s.progress, delay: 0, detour: false, status: 'Transporting', prep: s.prep.map(Boolean), alloc: null, reassigned: false
+  };
+  const res = evaluateIncident(inc);
+  const top = res.selected;
+  inc.alloc = makeSnapshot(res);
+  if (top) {
+    inc.hospitalId = top.h.id;
+    inc.ambulanceId = amb.id;
+    amb.status = 'assigned'; amb.incidentId = inc.id; amb.area = s.area; amb.lat = scene[0]; amb.lng = scene[1];
+    inc.status = statusForProgress(inc);
+    addEvent('registered', 'Emergency registered', inc.id + ' · ' + RULES[inc.category].label + ' · ' + inc.area + ' · ' + inc.priority + ' priority', inc.id, { ts: createdAt, read: true });
+    addEvent('allocation', 'Automatic allocation completed', top.h.name + ' selected · ' + top.eta + ' min transport · score ' + top.score.toFixed(1) + '/100', inc.id, { ts: createdAt + 40000, read: true });
+    addEvent('ambulance', 'Ambulance assigned', amb.callsign + ' (' + amb.type + ') on scene at ' + inc.area + ' · transporting patient · ETA ' + etaText(inc), inc.id, { ts: createdAt + 80000, read: true, notify: false });
+    addEvent('prealert', 'Hospital pre-alert sent', top.h.name + ' receiving team notified · ' + RULES[inc.category].label + ' · minimum necessary summary only', inc.id, { ts: createdAt + 120000, read: true });
+  } else {
+    inc.status = 'Escalation required';
+    addEvent('escalate', 'No confirmed eligible hospital', inc.id + ' requires dispatcher escalation', inc.id, { ts: createdAt + 40000, read: true });
+  }
+  incidents.push(inc);
+}
+/* ---------- Shared UI helpers ---------- */
+const PRIORITY_RANK = { Critical: 0, High: 1, Urgent: 2 };
+function priorityCls(p) { return p === 'Critical' ? 'red' : p === 'High' ? 'amber' : 'muted'; }
+function statusPillCls(s) { return s === 'Arrived' ? 'green' : s === 'Escalation required' ? 'red' : s === 'Awaiting ambulance' ? 'amber' : s === 'Preparing handover' ? 'amber' : s === 'Responding' ? 'cyan' : 'blue'; }
+const pill = (text, cls) => '<span class="pill ' + (cls || '') + '">' + esc(text) + '</span>';
+const emptyState = (icon, title, text) => '<div class="empty">' + IC(icon) + '<b>' + esc(title) + '</b>' + esc(text) + '</div>';
+const scoreRow = (label, val, max) => '<div class="score-row"><b>' + esc(label) + '</b><span class="score-track"><i style="width:' + Math.max(0, Math.min(100, val / max * 100)).toFixed(1) + '%"></i></span><span>' + val.toFixed(1) + ' / ' + max + '</span></div>';
+
+/* ---------- Top-level render ---------- */
+function render() {
+  renderStats();
+  renderAllocation();
+  renderTrackBar();
+  renderActiveIncidents();
+  renderReadinessTable();
+  renderHospital();
+  renderIncidentsView();
+  renderNotifications();
+  renderSimToggle();
+  if (state.view === 'dispatcher') drawMap();
+}
+
+/* ---------- Stats ---------- */
+function renderStats() {
+  const active = incidents.filter(i => i.status !== 'Arrived');
+  const critical = active.filter(i => i.priority === 'Critical').length;
+  const avail = ambulances.filter(a => a.status === 'available').length;
+  const assignedAmb = ambulances.filter(a => a.status === 'assigned').length;
+  const st = hospitals.map(h => hospitalStatus(h));
+  const op = st.filter(s => s.key === 'operational').length;
+  const lim = st.filter(s => s.key === 'limited').length;
+  const ver = st.filter(s => s.key === 'verify').length;
+  const div = st.filter(s => s.key === 'diverting').length;
+  const tracked = active.filter(i => ['Responding', 'Transporting', 'Preparing handover'].includes(i.status)).length;
+  const etas = active.map(incidentEta).filter(v => v != null);
+  const avg = etas.length ? Math.round(etas.reduce((a, b) => a + b, 0) / etas.length) : null;
+  $('#statsRow').innerHTML =
+    '<div class="stat"><div class="stat-label">Active emergencies<span class="stat-ic tone-red">' + IC('activity') + '</span></div><div class="stat-value">' + pad2(active.length) + '</div><div class="stat-sub">' + tracked + ' tracked by ambulance' + (active.length - tracked ? ' · ' + (active.length - tracked) + ' awaiting action' : '') + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Available ambulances<span class="stat-ic tone-cyan">' + IC('ambulance') + '</span></div><div class="stat-value">' + pad2(avail) + '<span class="stat-unit">/ ' + ambulances.length + ' units</span></div><div class="stat-sub">' + assignedAmb + ' assigned to active cases</div></div>' +
+    '<div class="stat"><div class="stat-label">Hospitals operational<span class="stat-ic tone-green">' + IC('hospital') + '</span></div><div class="stat-value">' + pad2(op) + '<span class="stat-unit">/ ' + hospitals.length + ' facilities</span></div><div class="stat-sub">' + lim + ' limited · ' + ver + ' need verification' + (div ? ' · ' + div + ' diverting' : '') + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Critical incidents<span class="stat-ic tone-red">' + IC('alert') + '</span></div><div class="stat-value">' + pad2(critical) + '</div><div class="stat-sub">Priority critical · active cases</div></div>' +
+    '<div class="stat"><div class="stat-label">Avg. estimated response<span class="stat-ic tone-blue">' + IC('clock') + '</span></div><div class="stat-value"><span id="statAvgEta">' + (avg == null ? '—' : avg) + '</span><span class="stat-unit">' + (avg == null ? '' : 'min') + '</span></div><div class="stat-sub">Mean arrival ETA across active cases</div></div>';
+}
+
+/* ---------- Allocation panel ---------- */
+function selectionReason(inc, snap, selRow) {
+  const h = getHospital(selRow.id);
+  const parts = [];
+  parts.push('Highest-ranked clinically eligible hospital with score ' + selRow.score.toFixed(1) + '/100');
+  parts.push(selRow.eta + ' min transport over ' + selRow.km + ' km');
+  if (h) parts.push(h.icu + ' ICU bed' + (h.icu === 1 ? '' : 's') + ' · ED ' + ED_LABELS[h.ed].toLowerCase() + ' · ' + h.traffic.toLowerCase() + ' traffic');
+  let txt = parts.join(' · ') + '.';
+  const n = snap.nearest;
+  if (n && n.id !== selRow.id) {
+    if (n.kind === 'eligible') txt += ' Nearest facility ' + n.name + ' (' + n.km + ' km) ranked lower (score ' + n.score.toFixed(1) + '/100) on readiness, resources or route conditions.';
+    else txt += ' Nearest facility ' + n.name + ' (' + n.km + ' km) was ' + n.badge.toLowerCase() + ': ' + (n.failures[0] || n.why) + (String(n.failures[0] || n.why || '').endsWith('.') ? '' : '.');
+  }
+  return txt;
+}
+function rankNote(r, snap, inc) {
+  if (r.kind !== 'eligible') return esc(r.why);
+  const sel = snap.rows.find(x => x.kind === 'eligible');
+  if (!sel || sel.id === r.id) return esc('Top-ranked eligible facility. Selected automatically.' + (snap.nearest && snap.nearest.id !== r.id && snap.nearest.kind === 'eligible' ? ' Ranked above the nearer ' + snap.nearest.name + ' (' + snap.nearest.km + ' km).' : ''));
+  const diffs = [];
+  if (r.eta > sel.eta) diffs.push((r.eta - sel.eta) + ' min slower transport');
+  if (r.scoreItems && sel.scoreItems) {
+    if (r.scoreItems.route < sel.scoreItems.route) diffs.push('heavier traffic on route');
+    if (r.scoreItems.resources < sel.scoreItems.resources) diffs.push('fewer ICU / ventilator resources');
+    if (r.scoreItems.readiness < sel.scoreItems.readiness) diffs.push('lower ED readiness');
+    if (r.scoreItems.travel < sel.scoreItems.travel && r.eta <= sel.eta) diffs.push('weaker travel score');
+  }
+  return esc('Eligible, ranked lower: ' + (diffs.join('; ') || 'lower combined score') + '.');
+}
+function renderAllocation() {
+  const el = $('#allocationPanel');
+  const inc = selectedIncident();
+  const allocPill = $('#allocPill');
+  if (!inc || !inc.alloc) {
+    el.innerHTML = emptyState('target', 'No case selected', 'Register an emergency to run the hospital allocation engine.');
+    return;
+  }
+  const snap = inc.alloc;
+  const reqList = requirementList(snap.req);
+  const selRow = snap.rows.find(r => r.id === inc.hospitalId) || null;
+  const closed = inc.status === 'Arrived';
+  allocPill.textContent = closed ? 'Allocation record' : 'Live assessment';
+  allocPill.className = 'pill ' + (closed ? 'muted' : 'green');
+  const counts = snap.counts;
+  const pipe = '<div class="pipeline">' +
+    '<span class="step done"><span class="num">1</span><span><b>Requirements</b> · ' + reqList.length + '</span></span>' +
+    '<span class="step ' + (counts.excluded ? 'done' : '') + '"><span class="num">2</span><span><b>Hard filter</b> · ' + counts.excluded + ' excluded</span></span>' +
+    '<span class="step ' + ((counts.verify || counts.unavailable) ? 'warn' : 'done') + '"><span class="num">3</span><span><b>Readiness</b> · ' + counts.verify + ' verify · ' + counts.unavailable + ' unavailable</span></span>' +
+    '<span class="step ' + (counts.eligible ? 'done' : 'warn') + '"><span class="num">4</span><span><b>Rank</b> · ' + counts.eligible + ' eligible</span></span>' +
+    '<span class="step ' + (snap.selectedId ? 'done' : 'warn') + '"><span class="num">5</span><span><b>Allocate</b> · ' + (snap.selectedId ? 'auto' : 'escalate') + '</span></span>' +
+    '</div>';
+  let selHtml = '';
+  if (selRow && inc.hospitalId) {
+    const h = getHospital(selRow.id);
+    const it = selRow.scoreItems || {};
+    selHtml = '<div class="alloc-selected">' +
+      '<div class="alloc-selhead"><span class="eyebrow">' + (closed ? 'RECEIVED DESTINATION' : 'SELECTED DESTINATION') + '</span><span class="pill green">' + (closed ? 'Received' : 'Clinically eligible') + '</span></div>' +
+      '<div class="alloc-selname"><b>' + esc(selRow.name) + '</b><small>' + esc(selRow.area) + ' · ' + selRow.km + ' km</small></div>' +
+      '<div class="alloc-metrics">' +
+        '<div class="am"><small>Transport ETA</small><b>' + selRow.eta + ' min</b></div>' +
+        '<div class="am"><small>Distance</small><b>' + selRow.km + ' km</b></div>' +
+        '<div class="am"><small>Score</small><b>' + selRow.score.toFixed(1) + '<span>/100</span></b></div>' +
+        '<div class="am"><small>ICU beds</small><b>' + (h ? h.icu : '—') + '</b></div>' +
+      '</div>' +
+      '<div class="alloc-why">' + IC('check') + '<span>' + esc(selectionReason(inc, snap, selRow)) + '</span></div>' +
+      (it.travel != null ? '<div class="score-list">' + scoreRow('Travel time', it.travel, 40) + scoreRow('Clinical capability', it.capability, 20) + scoreRow('Operational readiness', it.readiness, 20) + scoreRow('Resources', it.resources, 10) + scoreRow('Route conditions', it.route, 10) + '</div>' : '') +
+      '</div>';
+  } else {
+    selHtml = '<div class="alert-card red"><div class="eyebrow">ESCALATION REQUIRED</div><h3>No eligible hospital</h3><div class="sub">No facility meets all mandatory requirements with confirmed readiness. Dispatcher and medical control must review this case.</div></div>';
+  }
+  const elig = snap.rows.filter(x => x.kind === 'eligible');
+  const rowsHtml = snap.rows.map(r => {
+    const rank = elig.findIndex(x => x.id === r.id) + 1;
+    const assigned = r.id === inc.hospitalId;
+    const icon = r.kind === 'eligible' ? rank : r.kind === 'verify' ? IC('alert') : IC('x');
+    const badgeText = assigned ? (closed ? 'RECEIVED' : 'SELECTED') : r.badge;
+    const badgeCls = assigned || r.kind === 'eligible' ? 'green' : r.kind === 'verify' ? 'amber' : 'red';
+    const tags = (r.isNearest ? '<span class="tag hot">Nearest</span>' : '') + (r.isFastestEligible && !assigned && r.kind === 'eligible' ? '<span class="tag">Fastest eligible</span>' : '');
+    return '<div class="rank-row ' + r.kind + (assigned ? ' assigned' : '') + '">' +
+      '<div class="rank-top"><span class="rank-no">' + icon + '</span><span class="rank-title"><b>' + esc(r.name) + '</b><small>' + esc(r.area) + ' · ' + r.km + ' km · transport ' + r.eta + ' min' + (r.kind === 'eligible' ? ' · score ' + r.score.toFixed(1) + '/100' : '') + '</small></span><span class="rank-tags">' + tags + '<span class="pill ' + badgeCls + '">' + badgeText + '</span></span></div>' +
+      '<div class="rank-reason">' + rankNote(r, snap, inc) + '</div>' +
+      (r.kind === 'eligible' ? '<div class="rank-score"><span class="score-track"><i style="width:' + r.score.toFixed(1) + '%"></i></span><b>' + r.score.toFixed(1) + '</b><span>/ 100</span></div>' : '') +
+      '</div>';
+  }).join('');
+  el.innerHTML = pipe + selHtml + '<div class="rank-headline"><h3>Network ranking · ' + snap.rows.length + ' facilities</h3><span class="tag">Evaluated ' + fmtTime(snap.at) + '</span></div><div class="rank-list">' + rowsHtml + '</div>';
+}
+
+/* ---------- Tracking bar ---------- */
+function renderTrackBar() {
+  const el = $('#trackBar');
+  const inc = selectedIncident();
+  if (!inc) {
+    el.innerHTML = '<div class="track-placeholder">' + IC('ambulance') + '<span>No incident selected. Register an emergency to start tracking.</span></div>';
+    return;
+  }
+  const rule = RULES[inc.category];
+  const h = getHospital(inc.hospitalId);
+  const amb = getAmb(inc.ambulanceId);
+  const active = inc.status !== 'Arrived' && inc.status !== 'Escalation required' && !!h && !!amb;
+  const p = Math.max(0, Math.min(100, Math.round(inc.progress || 0)));
+  const routeTxt = h
+    ? '<span>' + IC('pin') + ' ' + esc(inc.area) + '</span>' + IC('arrow') + '<span>' + IC('hospital') + ' ' + esc(h.name) + '</span>'
+    : '<span>' + IC('pin') + ' ' + esc(inc.area) + '</span>' + IC('arrow') + '<span>No eligible destination</span>';
+  let actions = '';
+  if (active) {
+    actions = '<button class="btn secondary small" data-action="toggle-sim">' + IC(state.simRunning ? 'pause' : 'play') + (state.simRunning ? 'Pause' : 'Resume') + '</button>' +
+      '<button class="btn secondary small" data-action="advance-selected">' + IC('forward') + 'Advance</button>' +
+      '<button class="btn ghost small" data-action="traffic-selected">' + IC('alert') + 'Simulate road disruption</button>';
+  }
+  el.innerHTML = '<div class="track-top"><div class="track-id">' + IC('ambulance') + '<b>' + esc(inc.id) + '</b><span class="loc">' + esc(rule.label) + ' · ' + esc(inc.area) + '</span>' + pill(inc.priority, priorityCls(inc.priority)) + pill(inc.status, statusPillCls(inc.status)) + '</div><div class="track-actions">' + actions + '</div></div>' +
+    '<div class="track-main"><div class="track-route">' + routeTxt + (inc.delay ? '<span class="pill amber">Delay +' + inc.delay + ' min</span>' : '') + '</div><div class="track-eta"><b data-eta="' + esc(inc.id) + '">' + etaText(inc) + '</b><small>' + (inc.status === 'Arrived' ? 'ARRIVED' : 'ARRIVAL ETA') + '</small></div></div>' +
+    '<div class="track-bar"><i data-progress="' + esc(inc.id) + '" style="width:' + p + '%"></i></div>' +
+    '<div class="track-meta"><span>' + (amb ? 'Ambulance ' + esc(amb.callsign) + ' (' + esc(amb.type) + ')' : inc.status === 'Escalation required' ? 'No ambulance dispatched' : 'No ambulance assigned') + (inc.delay ? ' · detour active' : '') + '</span><span>Simulated GPS &amp; traffic · demo data</span></div>';
+}
+
+/* ---------- Active incidents + readiness table ---------- */
+function caseRowHtml(inc) {
+  const rule = RULES[inc.category];
+  const h = getHospital(inc.hospitalId);
+  const amb = getAmb(inc.ambulanceId);
+  const sel = inc.id === state.selectedId;
+  const p = Math.max(0, Math.min(100, Math.round(inc.progress || 0)));
+  return '<button class="case-row' + (sel ? ' selected' : '') + '" data-select-case="' + esc(inc.id) + '" aria-pressed="' + sel + '">' +
+    '<span class="case-ic tone-' + rule.tone + '">' + IC(rule.icon) + '</span>' +
+    '<span class="case-main">' +
+      '<span class="case-title">' + esc(inc.id) + '<em>·</em>' + esc(rule.label) + ' ' + pill(inc.priority, priorityCls(inc.priority)) + '</span>' +
+      '<span class="case-sub">' + IC('pin') + esc(inc.area) + '<em style="color:var(--faint)">·</em>' + IC('hospital') + '<b>' + (h ? esc(h.name) : 'No destination') + '</b></span>' +
+      '<span class="case-sub">' + IC('ambulance') + (amb ? esc(amb.callsign) : 'Awaiting ambulance') + '<em style="color:var(--faint)">·</em>' + pill(inc.status, statusPillCls(inc.status)) + '</span>' +
+      '<span class="mini-bar"><i data-progress="' + esc(inc.id) + '" style="width:' + p + '%"></i></span>' +
+    '</span>' +
+    '<span class="case-eta"><b data-eta="' + esc(inc.id) + '">' + etaText(inc) + '</b><small>Arrival ETA</small></span>' +
+    '</button>';
+}
+function renderActiveIncidents() {
+  const el = $('#activeIncidents');
+  const active = incidents.filter(i => i.status !== 'Arrived').sort((a, b) => (PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]) || (b.createdAt - a.createdAt));
+  if (!active.length) {
+    el.innerHTML = emptyState('check', 'No active emergencies', 'All demo cases have arrived. Register a new emergency to watch the engine work.');
+    return;
+  }
+  el.innerHTML = active.map(caseRowHtml).join('');
+}
+function renderReadinessTable() {
+  $('#readinessPill').textContent = hospitals.length + ' FACILITIES';
+  $('#readinessRows').innerHTML = hospitals.map(h => {
+    const st = hospitalStatus(h);
+    return '<tr class="clickrow" data-open-hospital="' + esc(h.id) + '" tabindex="0" title="Open ' + esc(h.name) + ' console">' +
+      '<td><span class="h-name">' + esc(h.name) + '</span><span class="h-area">' + esc(h.area) + '</span></td>' +
+      '<td class="tnum">' + h.icu + '</td><td>' + ED_LABELS[h.ed] + '</td><td>' + h.traffic + '</td>' +
+      '<td><span class="pill ' + (h.fresh ? 'green' : 'amber') + '">' + (h.fresh ? ago(h.updatedAt) : 'Stale') + '</span></td>' +
+      '<td><span class="pill ' + st.cls + '">' + st.label + '</span></td></tr>';
+  }).join('');
+}
+
+/* ---------- Map ---------- */
+function hospitalPopup(h) {
+  const st = hospitalStatus(h);
+  const caps = Object.keys(CAP_LABELS).filter(k => h.caps[k]).map(k => '<span>' + CAP_LABELS[k] + '</span>').join('');
+  return '<div class="pop"><div class="pop-eyebrow">' + esc(h.id) + ' · ' + esc(h.area) + '</div><strong>' + esc(h.name) + '</strong>' +
+    '<div class="pop-row"><span class="pill ' + st.cls + '">' + st.label + '</span><span class="muted">Feed ' + ago(h.updatedAt) + '</span></div>' +
+    '<div class="pop-grid"><div><small>ICU beds</small><b>' + h.icu + '</b></div><div><small>Ventilators</small><b>' + h.vents + '</b></div><div><small>ED status</small><b>' + ED_LABELS[h.ed] + '</b></div><div><small>Traffic</small><b>' + h.traffic + '</b></div></div>' +
+    '<div class="pop-caps">' + caps + '</div></div>';
+}
+function drawMap() {
+  if (!map || !window.L) return;
+  L_hosp.clearLayers(); L_routes.clearLayers(); L_scenes.clearLayers(); L_ambs.clearLayers();
+  ambMarkerById = {};
+  const sel = selectedIncident();
+  if (state.mapRoutes) {
+    incidents.filter(i => i.status !== 'Arrived' && i.hospitalId).forEach(i => {
+      const isSel = !!sel && sel.id === i.id;
+      const r = routeFor(i);
+      if (!r) return;
+      const line = (pts, opts) => { if (pts && pts.length > 1) L.polyline(pts, opts).addTo(L_routes); };
+      if (isSel) {
+        line(r.leg1, { color: '#8fb4d2', weight: 2, opacity: .7, dashArray: '5 6' });
+        line(r.leg2, { color: '#54ded8', weight: 4, opacity: .95 });
+      } else {
+        line(r.leg2, { color: '#4b86b8', weight: 2, opacity: .42, dashArray: '5 7' });
+      }
+    });
+  }
+  incidents.filter(i => i.status !== 'Arrived').forEach(i => {
+    const isSel = !!sel && sel.id === i.id;
+    const m = L.marker(i.scene, { icon: L.divIcon({ className: '', html: '<div class="mk-scene' + (isSel ? ' sel' : '') + '"><span></span></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), keyboard: false, zIndexOffset: isSel ? 300 : 50 });
+    m.bindTooltip(esc(i.id) + ' · ' + RULES[i.category].label, { direction: 'top', offset: [0, -10], className: 'mr-tip' });
+    m.on('click', () => selectIncident(i.id));
+    m.addTo(L_scenes);
+  });
+  ambulances.filter(a => a.status === 'available').forEach(a => {
+    const m = L.marker([a.lat, a.lng], { icon: L.divIcon({ className: '', html: '<div class="mk-amb free">' + IC('ambulance') + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), keyboard: false });
+    m.bindTooltip(esc(a.callsign) + ' · Available (' + a.type + ')', { direction: 'top', offset: [0, -12], className: 'mr-tip' });
+    m.addTo(L_ambs);
+    ambMarkerById[a.id] = m;
+  });
+  incidents.filter(i => i.status !== 'Arrived' && i.ambulanceId).forEach(i => {
+    const amb = getAmb(i.ambulanceId);
+    if (!amb) return;
+    const pos = positionOnRoute(i) || [amb.lat, amb.lng];
+    const isSel = !!sel && sel.id === i.id;
+    const m = L.marker(pos, { icon: L.divIcon({ className: '', html: '<div class="mk-amb' + (isSel ? ' sel' : '') + '">' + IC('ambulance') + '</div>', iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: false, zIndexOffset: isSel ? 700 : 400 });
+    m.bindTooltip(esc(amb.callsign) + ' · ' + esc(i.id), { direction: 'top', offset: [0, -16], className: 'mr-tip' });
+    m.on('click', () => selectIncident(i.id));
+    m.addTo(L_ambs);
+    ambMarkerById[amb.id] = m;
+  });
+  hospitals.forEach(h => {
+    const st = hospitalStatus(h);
+    const isDest = !!sel && !!sel.hospitalId && sel.hospitalId === h.id && sel.status !== 'Escalation required';
+    const html = '<div class="mk-hosp ' + st.key + (isDest ? ' dest' : '') + '">' + IC('plus') + (isDest ? '<span class="dest-label">DESTINATION</span>' : '') + '</div>';
+    const m = L.marker([h.lat, h.lng], { icon: L.divIcon({ className: '', html, iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: isDest ? 600 : 100 });
+    m.bindPopup(hospitalPopup(h), { className: 'mr-popup', closeButton: true, maxWidth: 260 });
+    m.addTo(L_hosp);
+  });
+  const rt = $('#routeToggle');
+  if (rt) rt.classList.toggle('active', state.mapRoutes);
+}
+function fitNetwork() {
+  if (!map) return;
+  const pts = hospitals.map(h => [h.lat, h.lng]);
+  incidents.filter(i => i.status !== 'Arrived').forEach(i => { pts.push(i.scene); const p = positionOnRoute(i); if (p) pts.push(p); });
+  map.fitBounds(L.latLngBounds(pts), { padding: [34, 34], maxZoom: 13 });
+}
+function focusCase() {
+  const inc = selectedIncident();
+  if (!map) return;
+  if (!inc) { toast('Select an incident first'); return; }
+  const pts = [inc.scene];
+  const r = routeFor(inc);
+  if (r) { r.leg1.forEach(p => pts.push(p)); r.leg2.forEach(p => pts.push(p)); }
+  if (pts.length < 2) { map.setView(inc.scene, 13); return; }
+  map.fitBounds(L.latLngBounds(pts), { padding: [46, 46], maxZoom: 14 });
+}
+function toggleRoutes() { state.mapRoutes = !state.mapRoutes; drawMap(); toast(state.mapRoutes ? 'All active routes shown' : 'Routes hidden'); }
+function initMap() {
+  const box = document.getElementById('map');
+  if (!window.L) { box.innerHTML = '<div class="mapfallback">Map library could not load. Check the internet connection. The dashboard, allocation engine and simulation still work.</div>'; return; }
+  map = L.map('map', { zoomControl: true, attributionControl: true, minZoom: 10, maxZoom: 16, scrollWheelZoom: true });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  L_routes = L.layerGroup().addTo(map);
+  L_scenes = L.layerGroup().addTo(map);
+  L_ambs = L.layerGroup().addTo(map);
+  L_hosp = L.layerGroup().addTo(map);
+  fitNetwork();
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => { if (map) map.invalidateSize({ animate: false }); }).observe(document.querySelector('.mapwrap'));
+  }
+}
+
+/* ---------- Live tick updates (no DOM rebuild) ---------- */
+function updateLiveUI() {
+  incidents.forEach(inc => {
+    const eTxt = etaText(inc);
+    $$('[data-eta="' + inc.id + '"]').forEach(el => { el.textContent = eTxt; });
+    const p = Math.max(0, Math.min(100, Math.round(inc.progress || 0)));
+    $$('[data-progress="' + inc.id + '"]').forEach(el => { el.style.width = p + '%'; });
+    const amb = getAmb(inc.ambulanceId);
+    if (amb && ambMarkerById[amb.id] && inc.status !== 'Arrived') {
+      const pos = positionOnRoute(inc);
+      if (pos && ambMarkerById[amb.id].setLatLng) ambMarkerById[amb.id].setLatLng(pos);
+    }
+  });
+  const avgEl = $('#statAvgEta');
+  if (avgEl) {
+    const etas = incidents.filter(i => i.status !== 'Arrived').map(incidentEta).filter(v => v != null);
+    avgEl.textContent = etas.length ? Math.round(etas.reduce((a, b) => a + b, 0) / etas.length) : '—';
+  }
+}
+/* ---------- Hospital operations view ---------- */
+const TONE_COLOR = { red: '#ff8b99', cyan: '#7fe7e2', green: '#78e3bb', blue: '#93baff', amber: '#f4c46f' };
+const initForm = h => ({ _for: h.id, icu: h.icu, vents: h.vents, ed: h.ed, spec: { ...h.spec } });
+function isDirty(h, f) {
+  return +f.icu !== h.icu || +f.vents !== h.vents || f.ed !== h.ed || Object.keys(SPEC_LABELS).some(k => !!f.spec[k] !== !!h.spec[k]);
+}
+function renderHospital() {
+  const h = getHospital(state.hospitalViewId) || hospitals[0];
+  if (!h) return;
+  state.hospitalViewId = h.id;
+  if (!state.form || state.form._for !== h.id) state.form = initForm(h);
+  const sel = $('#hospitalSelect');
+  if (sel) sel.value = h.id;
+  const st = hospitalStatus(h);
+  $('#facilityName').textContent = h.name;
+  $('#facilitySub').textContent = h.area + ' · last report ' + ago(h.updatedAt) + ' · ' + h.id;
+  $('#facilityBadges').innerHTML = '<span class="pill ' + st.cls + '">' + st.label + '</span><span class="pill ' + (h.fresh ? 'green' : 'amber') + '">' + (h.fresh ? 'Feed fresh' : 'Feed stale · verify') + '</span>';
+  const incoming = incidents.filter(i => i.hospitalId === h.id && i.status !== 'Arrived' && i.status !== 'Escalation required').sort((a, b) => { const ea = incidentEta(a), eb = incidentEta(b); return (ea == null ? 999 : ea) - (eb == null ? 999 : eb); });
+  if (!state.selectedIncomingId || !incoming.some(i => i.id === state.selectedIncomingId)) state.selectedIncomingId = incoming[0] ? incoming[0].id : null;
+  const specOn = Object.keys(SPEC_LABELS).filter(k => h.spec[k]);
+  const nextEta = incoming.length ? incidentEta(incoming[0]) : null;
+  $('#hospitalStats').innerHTML =
+    '<div class="stat"><div class="stat-label">Incoming ambulances<span class="stat-ic tone-cyan">' + IC('ambulance') + '</span></div><div class="stat-value">' + pad2(incoming.length) + '</div><div class="stat-sub">' + (incoming.length ? 'Next arrival in ' + (nextEta == null ? '—' : nextEta + ' min') + ' · preparing team' : 'No inbound cases') + '</div></div>' +
+    '<div class="stat"><div class="stat-label">ICU beds available<span class="stat-ic tone-blue">' + IC('bed') + '</span></div><div class="stat-value">' + pad2(h.icu) + '</div><div class="stat-sub">Ventilators available: ' + h.vents + ' · demo report</div></div>' +
+    '<div class="stat"><div class="stat-label">Emergency dept status<span class="stat-ic ' + (h.ed === 'ready' ? 'tone-green' : h.ed === 'busy' ? 'tone-amber' : 'tone-red') + '">' + IC('plus-circle') + '</span></div><div class="stat-value" style="font-size:21px;letter-spacing:-.2px">' + ED_LABELS[h.ed] + '</div><div class="stat-sub">' + (h.ed === 'diverting' ? 'Not accepting new emergency cases' : h.ed === 'busy' ? 'Limited capacity · longer waits' : 'Accepting emergency cases') + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Specialists on duty<span class="stat-ic tone-green">' + IC('user') + '</span></div><div class="stat-value">' + pad2(specOn.length) + '<span class="stat-unit">/ ' + Object.keys(SPEC_LABELS).length + ' on duty</span></div><div class="stat-sub">' + (specOn.length ? specOn.map(k => SPEC_LABELS[k]).join(' · ') : 'No specialists on duty') + '</div></div>';
+  $('#incomingPill').textContent = incoming.length + ' INBOUND';
+  if (!incoming.length) {
+    $('#incomingList').innerHTML = emptyState('ambulance', 'No incoming ambulances', 'No active case is currently allocated to this facility.');
+  } else {
+    $('#incomingList').innerHTML = incoming.map(i => {
+      const rule = RULES[i.category];
+      const amb = getAmb(i.ambulanceId);
+      const done = i.prep.filter(Boolean).length;
+      return '<button class="incoming-row' + (i.id === state.selectedIncomingId ? ' selected' : '') + '" data-select-incoming="' + esc(i.id) + '" aria-pressed="' + (i.id === state.selectedIncomingId) + '">' +
+        '<span class="case-ic tone-' + rule.tone + '">' + IC(rule.icon) + '</span>' +
+        '<span style="min-width:0"><span class="incoming-title">' + esc(i.id) + ' ' + pill(i.priority, priorityCls(i.priority)) + '</span><span class="incoming-sub" style="display:block">' + esc(rule.label) + ' · ' + esc(i.patient) + ' · ' + (amb ? esc(amb.callsign) : 'Awaiting ambulance') + ' · prep ' + done + '/' + i.prep.length + '</span></span>' +
+        '<span class="incoming-eta"><b data-eta="' + esc(i.id) + '">' + etaText(i) + '</b><small>Arrival ETA</small></span></button>';
+    }).join('');
+  }
+  renderIncomingDetail(h, getIncident(state.selectedIncomingId));
+  renderReadinessForm(h);
+  renderImpactPanel(h);
+}
+function renderIncomingDetail(h, inc) {
+  const el = $('#incomingDetail');
+  if (!inc) {
+    el.innerHTML = '<div class="cardhead"><div><h2>Incoming emergency preparation</h2><div class="sub">Select an inbound case to view its preparation checklist</div></div></div>' + emptyState('hospital', 'No inbound patient', 'Incoming cases appear here when MediRoute allocates them to this facility.');
+    return;
+  }
+  const rule = RULES[inc.category];
+  const amb = getAmb(inc.ambulanceId);
+  const done = inc.prep.filter(Boolean).length;
+  const allDone = done === inc.prep.length;
+  const prep = rule.prep.map((s, idx) => '<div class="prep-item' + (inc.prep[idx] ? ' done' : '') + '">' + IC(inc.prep[idx] ? 'check' : 'clock') + '<span style="flex:1">' + esc(s) + '</span>' + pill(inc.prep[idx] ? 'Done' : 'Pending', inc.prep[idx] ? 'green' : 'amber') + '</div>').join('');
+  const transport = inc.hospitalId === h.id ? Math.max(3, Math.round(travelMin(inc.scene, [h.lat, h.lng], h.traffic))) + ' min' : '—';
+  el.innerHTML = '<div class="cardhead"><div><h2>Incoming emergency preparation</h2><div class="sub">Receiving team · ' + esc(h.name) + '</div></div><button class="btn ghost small" data-action="track-case" data-id="' + esc(inc.id) + '">' + IC('target') + 'Track on map</button></div>' +
+    '<div class="alert-card' + (allDone ? '' : ' amber') + '"><div class="eyebrow">INCOMING · ' + esc(inc.id) + ' · ' + esc(rule.label.toUpperCase()) + '</div><h3>' + esc(rule.label) + '</h3><div class="sub">' + esc(inc.patient) + (inc.age ? ' · ' + inc.age + ' yrs' : '') + ' · ' + inc.priority + ' priority · ' + esc(inc.status) + '</div><div class="sub" style="margin-top:6px">' + IC('pin') + ' ' + esc(inc.area) + (inc.landmark ? ' · ' + esc(inc.landmark) : '') + '</div></div>' +
+    '<div class="detail-meta"><div><small>Arrival ETA</small><b data-eta="' + esc(inc.id) + '">' + etaText(inc) + '</b></div><div><small>Ambulance</small><b>' + (amb ? esc(amb.callsign) + ' · ' + esc(amb.type) : 'Awaiting assignment') + '</b></div><div><small>Transport ETA (scene → facility)</small><b>' + transport + '</b></div><div><small>Route progress</small><b>' + Math.round(inc.progress || 0) + '%</b></div></div>' +
+    '<div class="incident-section" style="margin-top:4px;padding-top:0;border-top:0"><h3 style="margin-bottom:9px">' + IC('shield') + 'Preparation checklist<span class="pill ' + (allDone ? 'green' : 'amber') + '" style="margin-left:auto">' + done + ' / ' + inc.prep.length + ' complete</span></h3><div class="prep-list">' + prep + '</div>' +
+    '<div class="action-row"><button class="btn primary small" data-action="mark-prepared" data-id="' + esc(inc.id) + '" ' + (allDone ? 'disabled' : '') + '>' + IC('check') + (allDone ? 'Team prepared' : 'Mark team prepared') + '</button><button class="btn secondary small" data-action="advance-selected" data-id="' + esc(inc.id) + '">' + IC('forward') + 'Advance ambulance</button></div>' +
+    '<div class="form-hint">' + (inc.note ? 'Dispatch note: ' + esc(inc.note) + ' ' : '') + 'No patient identifiers are shown in this demo.</div></div>';
+}
+function renderReadinessForm(h) {
+  const f = state.form;
+  const dirty = isDirty(h, f);
+  const dirtyPill = $('#dirtyPill');
+  dirtyPill.textContent = dirty ? 'UNSAVED CHANGES' : 'DEMO FEED';
+  dirtyPill.className = 'pill ' + (dirty ? 'amber' : 'muted');
+  const nums = (val, max) => Array.from({ length: max + 1 }, (_, i) => '<option value="' + i + '"' + (i === +val ? ' selected' : '') + '>' + i + '</option>').join('');
+  const specBtns = Object.keys(SPEC_LABELS).map(k => '<button type="button" class="spec-btn' + (f.spec[k] ? ' on' : '') + '" data-spec="' + k + '" aria-pressed="' + (!!f.spec[k]) + '"><i></i>' + SPEC_LABELS[k] + '</button>').join('');
+  const caps = Object.keys(CAP_LABELS).map(k => '<span class="chip ' + (h.caps[k] ? 'on' : 'off') + '">' + IC(h.caps[k] ? 'check' : 'x') + CAP_LABELS[k] + '</span>').join('');
+  $('#readinessForm').innerHTML = '<div class="form-grid">' +
+    '<div class="fgroup"><label for="icuInput">ICU beds available</label><select id="icuInput">' + nums(f.icu, 8) + '</select></div>' +
+    '<div class="fgroup"><label for="ventInput">Ventilators available</label><select id="ventInput">' + nums(f.vents, 8) + '</select></div>' +
+    '<div class="fgroup full"><label for="edInput">Emergency dept status</label><select id="edInput"><option value="ready"' + (f.ed === 'ready' ? ' selected' : '') + '>Ready — accepting emergencies</option><option value="busy"' + (f.ed === 'busy' ? ' selected' : '') + '>High load — limited capacity</option><option value="diverting"' + (f.ed === 'diverting' ? ' selected' : '') + '>Diverting — not accepting cases</option></select></div>' +
+    '<div class="fgroup full"><label>Specialists on duty</label><div class="spec-grid">' + specBtns + '</div></div>' +
+    '<div class="fgroup full"><label>Structural capabilities <span>read-only demo profile</span></label><div class="cap-row">' + caps + '</div></div></div>' +
+    '<div class="action-row"><button class="btn primary small" data-action="save-readiness">' + IC('check') + 'Save readiness update</button><button class="btn danger small" data-action="simulate-stale" ' + (h.fresh ? '' : 'disabled') + '>' + IC('alert') + (h.fresh ? 'Simulate stale feed' : 'Feed is stale') + '</button></div>' +
+    (dirty ? '<div class="dirty-note">' + IC('alert') + 'Unsaved changes — save to update the allocation engine.</div>' : '') +
+    '<div class="form-hint">Saving refreshes the feed timestamp to “just now”. The engine then re-evaluates every active case and reallocates if this destination is no longer the best eligible option.</div>';
+}
+function renderImpactPanel(h) {
+  const el = $('#impactPanel');
+  const pillEl = $('#impactPill');
+  const im = state.impact;
+  if (!im || im.hospitalId !== h.id) {
+    pillEl.textContent = 'NO UPDATE YET';
+    pillEl.className = 'pill muted';
+    el.innerHTML = '<div class="form-hint" style="margin-top:0">Change a resource above and save. Any active case affected by the change will be reassessed here.</div>';
+    return;
+  }
+  pillEl.textContent = 'UPDATED ' + fmtTime(im.time);
+  pillEl.className = 'pill cyan';
+  const list = im.results.length ? im.results.map(r => {
+    const cls = r.outcome === 'reassigned' ? 'reassigned' : r.outcome === 'escalated' ? 'escalated' : '';
+    const icon = r.outcome === 'reassigned' ? 'refresh' : r.outcome === 'escalated' ? 'alert' : 'check';
+    return '<div class="impact-item ' + cls + '">' + IC(icon) + '<div><b>' + esc(r.id) + ' · ' + esc(r.label) + '</b>' + esc(r.text) + '</div></div>';
+  }).join('') : '<div class="form-hint" style="margin-top:0">No active cases were affected by this update.</div>';
+  el.innerHTML = '<div class="form-hint" style="margin-top:0;margin-bottom:9px">Cause: ' + esc(im.cause) + '</div><div class="impact-list">' + list + '</div>';
+}
+
+/* ---------- Incident centre view ---------- */
+function filteredIncidents() {
+  const f = state.filters;
+  const q = f.q.trim().toLowerCase();
+  return incidents.filter(i => {
+    let ok = true;
+    if (f.status === 'active') ok = i.status !== 'Arrived';
+    else if (f.status === 'responding') ok = i.status === 'Responding';
+    else if (f.status === 'transporting') ok = i.status === 'Transporting';
+    else if (f.status === 'preparing') ok = i.status === 'Preparing handover';
+    else if (f.status === 'arrived') ok = i.status === 'Arrived';
+    else if (f.status === 'awaiting') ok = i.status === 'Awaiting ambulance';
+    else if (f.status === 'escalated') ok = i.status === 'Escalation required';
+    if (ok && f.category !== 'all') ok = i.category === f.category;
+    if (ok && q) {
+      const h = getHospital(i.hospitalId);
+      const hay = [i.id, i.area, i.landmark, i.patient, h ? h.name : '', RULES[i.category].label].join(' ').toLowerCase();
+      ok = hay.indexOf(q) !== -1;
+    }
+    return ok;
+  });
+}
+function incidentRowHtml(inc) {
+  const rule = RULES[inc.category];
+  const h = getHospital(inc.hospitalId);
+  const amb = getAmb(inc.ambulanceId);
+  const sel = inc.id === state.selectedId;
+  return '<button class="case-row' + (sel ? ' selected' : '') + '" data-select-case="' + esc(inc.id) + '" aria-pressed="' + sel + '">' +
+    '<span class="case-ic tone-' + rule.tone + '">' + IC(rule.icon) + '</span>' +
+    '<span class="case-main"><span class="case-title">' + esc(inc.id) + '<em>·</em>' + esc(rule.label) + ' ' + pill(inc.priority, priorityCls(inc.priority)) + ' ' + pill(inc.status, statusPillCls(inc.status)) + '</span>' +
+    '<span class="case-sub">' + IC('pin') + esc(inc.area) + ' · ' + fmtTime(inc.createdAt) + IC('hospital') + '<b>' + (h ? esc(h.name) : 'No destination') + '</b></span>' +
+    '<span class="case-sub">' + IC('user') + esc(inc.patient) + (amb ? ' · ' + esc(amb.callsign) : '') + '</span></span>' +
+    '<span class="case-eta"><b data-eta="' + esc(inc.id) + '">' + etaText(inc) + '</b><small>' + (inc.status === 'Arrived' ? 'Arrived' : 'Arrival ETA') + '</small></span></button>';
+}
+function incidentDetailHtml(inc) {
+  if (!inc) return emptyState('search', 'No case selected', 'Select a case from the register to see its full record and timeline.');
+  const rule = RULES[inc.category];
+  const h = getHospital(inc.hospitalId);
+  const amb = getAmb(inc.ambulanceId);
+  const snap = inc.alloc;
+  const evs = eventsFor(inc.id);
+  const canAct = inc.status !== 'Arrived' && inc.status !== 'Escalation required' && !!h;
+  const selRow = snap ? snap.rows.find(r => r.id === inc.hospitalId) : null;
+  const timeline = evs.length ? evs.map(e => {
+    const meta = EVENT_META[e.type] || { icon: 'clock', tone: 'cyan' };
+    return '<div class="tl-item"><span class="tl-ic" style="color:' + (TONE_COLOR[meta.tone] || '#7fe7e2') + '">' + IC(meta.icon) + '</span><b>' + esc(e.title) + '</b><p>' + esc(e.desc) + '</p><time>' + e.time + '</time></div>';
+  }).join('') : '<div class="form-hint">No events recorded.</div>';
+  const transport = h ? Math.max(3, Math.round(travelMin(inc.scene, [h.lat, h.lng], h.traffic))) + ' min' : '—';
+  return '<div class="incident-detail-head"><div><div class="eyebrow">' + esc(inc.id) + ' · ' + fmtTime(inc.createdAt) + '</div><h2>' + esc(rule.label) + '</h2><div class="sub" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + pill(inc.priority, priorityCls(inc.priority)) + pill(inc.status, statusPillCls(inc.status)) + (inc.reassigned ? '<span class="tag hot">Reassessed</span>' : '') + '</div></div><button class="btn ghost small" data-action="track-case" data-id="' + esc(inc.id) + '">' + IC('target') + 'Track on map</button></div>' +
+    '<div class="detail-meta"><div><small>Patient</small><b>' + esc(inc.patient) + (inc.age ? ' · ' + inc.age + ' yrs' : '') + '</b></div><div><small>Location</small><b>' + esc(inc.area) + (inc.landmark ? ' · ' + esc(inc.landmark) : '') + '</b></div><div><small>Assigned ambulance</small><b>' + (amb ? esc(amb.callsign) + ' (' + esc(amb.type) + ')' : 'None assigned') + '</b></div><div><small>Destination hospital</small><b>' + (h ? esc(h.name) + ' · ' + esc(h.area) : 'No confirmed match') + '</b></div><div><small>Arrival ETA</small><b data-eta="' + esc(inc.id) + '">' + etaText(inc) + '</b></div><div><small>Transport ETA (scene → hospital)</small><b>' + transport + '</b></div></div>' +
+    '<div class="note-box">' + (inc.note ? esc(inc.note) : 'No additional dispatch note.') + '</div>' +
+    (snap && selRow ? '<div class="incident-section"><h3>' + IC('target') + 'Allocation decision</h3><div class="note-box" style="border-color:rgba(79,216,210,.3);background:rgba(79,216,210,.06)"><b style="display:block;color:#e6f3f3;font:700 12px Manrope,sans-serif;margin-bottom:3px">' + esc(selRow.name) + '</b>' + esc(selectionReason(inc, snap, selRow)) + '</div></div>' : '') +
+    (snap ? '<div class="incident-section"><h3>' + IC('list') + 'Required capabilities</h3><div class="chip-row">' + requirementList(snap.req).map(x => '<span class="chip on">' + IC('check') + esc(x) + '</span>').join('') + '</div></div>' : '') +
+    '<div class="incident-section"><h3>' + IC('clock') + 'Incident timeline</h3><div class="tl">' + timeline + '</div></div>' +
+    '<div class="action-row"><button class="btn secondary small" data-action="advance-selected" data-id="' + esc(inc.id) + '" ' + (canAct ? '' : 'disabled') + '>' + IC('forward') + 'Advance ambulance</button><button class="btn ghost small" data-action="traffic-selected" data-id="' + esc(inc.id) + '" ' + (canAct ? '' : 'disabled') + '>' + IC('alert') + 'Simulate road disruption</button><button class="btn ghost small" data-action="open-hospital-for-case" data-id="' + esc(inc.id) + '" ' + (h ? '' : 'disabled') + '>' + IC('hospital') + 'Hospital console</button></div>';
+}
+function renderIncidentsView() {
+  const list = filteredIncidents();
+  const count = $('#filterCount');
+  if (count) count.textContent = 'Showing ' + list.length + ' of ' + incidents.length + ' cases';
+  const el = $('#incidentList');
+  if (!el) return;
+  el.innerHTML = list.length ? list.map(incidentRowHtml).join('') : emptyState('search', 'No matching cases', 'Adjust the status, category or search filter.');
+  const sel = list.find(i => i.id === state.selectedId) || null;
+  $('#incidentDetail').innerHTML = incidentDetailHtml(sel);
+}
+
+/* ---------- Notifications, clock, toast, view switching ---------- */
+function renderNotifications() {
+  const list = notifications();
+  const unread = list.filter(e => !e.read).length;
+  const badge = $('#notifBadge');
+  badge.textContent = unread > 9 ? '9+' : String(unread);
+  badge.classList.toggle('hidden', unread === 0);
+  $('#notifPanel').classList.toggle('open', state.notifOpen);
+  const el = $('#notifList');
+  if (!list.length) { el.innerHTML = '<div class="notif-empty">No notifications yet.</div>'; return; }
+  el.innerHTML = list.slice(0, 30).map(e => {
+    const meta = EVENT_META[e.type] || { icon: 'clock', tone: 'cyan' };
+    const open = e.incidentId || e.hospitalId;
+    return '<button class="notif-item" data-notif="' + e.id + '"' + (open ? '' : ' disabled') + '><span class="n-ic tone-' + meta.tone + '">' + IC(meta.icon) + '</span><span class="n-main"><b>' + esc(e.title) + (e.read ? '' : '<span class="unread-dot"></span>') + '</b><p>' + esc(e.desc) + '</p><small>' + e.time + '</small></span></button>';
+  }).join('');
+}
+function renderSimToggle() {
+  const b = $('#simToggleBtn');
+  if (b) b.innerHTML = IC(state.simRunning ? 'pause' : 'play') + (state.simRunning ? 'Pause tracking' : 'Resume tracking');
+}
+function updateClock() {
+  const now = new Date();
+  const time = pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+  const date = now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  $('#clock').innerHTML = '<b>' + time + '</b><small>' + date + '</small>';
+}
+let toastTimer = null;
+function toast(msg, kind) {
+  const el = $('#toast');
+  el.className = 'toast show' + (kind ? ' ' + kind : '');
+  el.innerHTML = IC('check') + '<span>' + esc(msg) + '</span>';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast' + (kind ? ' ' + kind : ''); }, 3400);
+}
+function showView(view) {
+  state.view = view;
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+  const titles = {
+    dispatcher: ['MUMBAI EMERGENCY NETWORK · DEMO', 'Dispatcher overview', 'One coordinated view from emergency call to hospital handover.'],
+    hospital: ['RECEIVING FACILITY · DEMO CONSOLE', 'Hospital operations', 'Prepare the receiving team before the ambulance arrives.'],
+    incidents: ['CASE MANAGEMENT · AUDIT TRAIL', 'Incident command centre', 'Every allocation, readiness update and reassessment in one record.']
+  };
+  const t = titles[view] || titles.dispatcher;
+  $('#pageEyebrow').textContent = t[0];
+  $('#pageTitle').textContent = t[1];
+  $('#pageSub').textContent = t[2];
+  if (view === 'incidents') ensureSelectionInFilter();
+  render();
+  if (view === 'dispatcher' && map) setTimeout(() => { map.invalidateSize(); drawMap(); }, 80);
+}
+function selectIncident(id) {
+  if (!getIncident(id)) return;
+  state.selectedId = id;
+  if (state.view === 'dispatcher') render(); else render();
+}
+function fillSelects() {
+  $('#hospitalSelect').innerHTML = hospitals.map(h => '<option value="' + h.id + '">' + esc(h.id) + ' · ' + esc(h.name) + ' (' + esc(h.area) + ')</option>').join('');
+  $('#regArea').innerHTML = Object.keys(AREAS).map(a => '<option value="' + esc(a) + '">' + esc(a) + '</option>').join('');
+  $('#regArea').value = 'Bandra West';
+}
+/* ---------- Allocation lifecycle, reassessment & simulation ---------- */
+function assignAmbulanceTo(inc) {
+  const cands = ambulances.filter(a => a.status === 'available' && !a.incidentId);
+  if (!cands.length) return null;
+  cands.sort((a, b) => {
+    const da = distKm([a.lat, a.lng], inc.scene) + (a.type === 'ALS' ? 0 : 0.4);
+    const db = distKm([b.lat, b.lng], inc.scene) + (b.type === 'ALS' ? 0 : 0.4);
+    return da - db;
+  });
+  const amb = cands[0];
+  amb.status = 'assigned';
+  amb.incidentId = inc.id;
+  amb.area = inc.area;
+  inc.ambulanceId = amb.id;
+  inc.origin = [amb.lat, amb.lng];
+  inc.mode = 'full';
+  inc.progress = 0; inc.delay = 0; inc.detour = false;
+  return amb;
+}
+function reassessAll(h, cause) {
+  const results = [];
+  const active = incidents.filter(i => i.status !== 'Arrived');
+  active.forEach(inc => {
+    const beforeId = inc.hospitalId;
+    const beforeName = beforeId ? (getHospital(beforeId) ? getHospital(beforeId).name : 'Previous destination') : 'No destination';
+    const oldTiming = beforeId ? incidentTiming(inc) : null;
+    const oldPos = beforeId ? positionOnRoute(inc) : null;
+    const beforeScene = !!oldTiming && !oldTiming.direct && oldTiming.leg1 > 0 && ((inc.progress || 0) / 100 * oldTiming.total) < oldTiming.leg1;
+    const res = evaluateIncident(inc);
+    const top = res.selected;
+    if (top) {
+      if (top.h.id !== beforeId) {
+        inc.hospitalId = top.h.id;
+        inc.alloc = makeSnapshot(res);
+        inc.reassigned = true;
+        const amb = getAmb(inc.ambulanceId);
+        if (beforeId && amb) {
+          if (beforeScene) {
+            inc.mode = 'full';
+            inc.origin = inc.origin ? [...inc.origin] : [...inc.scene];
+          } else {
+            inc.mode = 'direct';
+            inc.origin = oldPos ? [...oldPos] : [amb.lat, amb.lng];
+          }
+          inc.progress = 0; inc.delay = 0; inc.detour = false;
+          inc.status = statusForProgress(inc);
+        } else {
+          const a = assignAmbulanceTo(inc);
+          inc.mode = 'full';
+          inc.progress = 0; inc.delay = 0; inc.detour = false;
+          inc.status = a ? statusForProgress(inc) : 'Awaiting ambulance';
+        }
+        let reason = 'now eligible';
+        if (beforeId) {
+          const oldRow = res.rows.find(r => r.h.id === beforeId);
+          reason = oldRow && oldRow.failures.length ? oldRow.failures[0] : 'outranked by a higher-scoring eligible hospital';
+        }
+        results.push({ id: inc.id, label: 'Reassigned', outcome: 'reassigned', text: (beforeId ? beforeName + ' → ' + top.h.name + ' · reassigned (' + reason.toLowerCase() + ') · new ETA ' + etaText(inc) : 'Allocated to ' + top.h.name + ' · ' + top.eta + ' min transport') });
+        addEvent('reassessment', 'Destination reassessment completed', inc.id + ': ' + (beforeId ? beforeName + ' is no longer the best eligible destination (' + reason + '). ' : '') + 'New destination ' + top.h.name + ' · ' + top.eta + ' min transport · score ' + top.score.toFixed(1) + '/100.', inc.id, { notify: true, hospitalId: h.id });
+        addEvent('prealert', 'Hospital pre-alert sent', top.h.name + ' receiving team notified of ' + inc.id + ' after reassignment · ' + RULES[inc.category].label + ' · arrival ETA ' + etaText(inc) + '.', inc.id, { notify: true, hospitalId: top.h.id });
+      } else {
+        inc.alloc = makeSnapshot(res);
+        results.push({ id: inc.id, label: 'Unchanged', outcome: 'unchanged', text: top.h.name + ' remains the top-ranked eligible destination (score ' + top.score.toFixed(1) + '/100).' });
+      }
+    } else {
+      inc.alloc = makeSnapshot(res);
+      if (beforeId) {
+        const amb = getAmb(inc.ambulanceId);
+        if (amb) { amb.status = 'available'; amb.incidentId = null; if (oldPos) { amb.lat = oldPos[0]; amb.lng = oldPos[1]; } }
+        inc.ambulanceId = null; inc.hospitalId = null; inc.reassigned = true;
+        inc.status = 'Escalation required'; inc.progress = 0; inc.delay = 0; inc.detour = false;
+        results.push({ id: inc.id, label: 'Escalated', outcome: 'escalated', text: 'No eligible hospital remains. Dispatcher and medical control must review.' });
+        addEvent('escalate', 'Escalation required', inc.id + ': no eligible destination after reassessment. Dispatcher and medical control alerted.', inc.id, { notify: true, hospitalId: h.id });
+      } else {
+        inc.status = 'Escalation required';
+        results.push({ id: inc.id, label: 'Escalated', outcome: 'escalated', text: 'Still no eligible hospital. Escalation remains active.' });
+      }
+    }
+  });
+  state.impact = { hospitalId: h.id, cause, results, time: Date.now() };
+  return results;
+}
+function saveReadiness() {
+  const h = getHospital(state.hospitalViewId);
+  const f = state.form;
+  if (!h || !f) return;
+  const changes = [];
+  if (+f.icu !== h.icu) changes.push('ICU beds ' + h.icu + ' → ' + f.icu);
+  if (+f.vents !== h.vents) changes.push('ventilators ' + h.vents + ' → ' + f.vents);
+  if (f.ed !== h.ed) changes.push('ED status ' + ED_LABELS[h.ed] + ' → ' + ED_LABELS[f.ed]);
+  Object.keys(SPEC_LABELS).forEach(k => { if (!!f.spec[k] !== !!h.spec[k]) changes.push(SPEC_LABELS[k] + (f.spec[k] ? ' on duty' : ' off duty')); });
+  h.icu = +f.icu; h.vents = +f.vents; h.ed = f.ed; h.spec = { ...f.spec }; h.fresh = true; h.updatedAt = Date.now();
+  const cause = changes.length ? changes.join('; ') : 'Readiness confirmed (no resource change)';
+  addEvent('readiness', 'Hospital readiness changed', h.name + ': ' + cause + ' · feed confirmed ' + fmtTime(h.updatedAt) + '.', null, { notify: true, hospitalId: h.id });
+  const results = reassessAll(h, cause);
+  state.form = initForm(h);
+  render();
+  const moved = results.filter(r => r.outcome !== 'unchanged').length;
+  toast(moved ? 'Readiness saved · ' + moved + ' case' + (moved > 1 ? 's' : '') + ' reassessed' : 'Readiness saved · allocation rankings refreshed');
+}
+function simulateStale() {
+  const h = getHospital(state.hospitalViewId);
+  if (!h || !h.fresh) return;
+  h.fresh = false;
+  h.updatedAt = Date.now() - 16 * 60000;
+  const cause = 'readiness feed not refreshed (16 min old)';
+  addEvent('readiness', 'Hospital readiness changed', h.name + ': ' + cause + ' · verification required before allocation.', null, { notify: true, hospitalId: h.id });
+  const results = reassessAll(h, cause);
+  state.form = initForm(h);
+  render();
+  const moved = results.filter(r => r.outcome !== 'unchanged').length;
+  toast('Feed marked stale · verification warning active' + (moved ? ' · ' + moved + ' case' + (moved > 1 ? 's' : '') + ' reassessed' : ''), 'warn');
+}
+function markPrepared(id) {
+  const inc = getIncident(id);
+  if (!inc) return;
+  const h = getHospital(inc.hospitalId);
+  if (!inc.prep.some(v => !v)) return;
+  inc.prep = inc.prep.map(() => true);
+  addEvent('prep', 'Hospital preparation updated', (h ? h.name : 'Receiving facility') + ' marked the team prepared for ' + inc.id + ' (' + RULES[inc.category].label + ').', inc.id, { notify: false, hospitalId: h ? h.id : null });
+  render();
+  toast('Preparation complete · receiving team ready');
+}
+function onArrived(inc) {
+  if (inc.status === 'Arrived') return;
+  const h = getHospital(inc.hospitalId);
+  inc.progress = 100;
+  inc.status = 'Arrived';
+  const pos = positionOnRoute(inc);
+  const amb = getAmb(inc.ambulanceId);
+  if (amb) { amb.status = 'available'; amb.incidentId = null; if (pos) { amb.lat = pos[0]; amb.lng = pos[1]; } amb.area = h ? h.area : 'Mumbai'; }
+  addEvent('arrival', 'Ambulance arrived', inc.id + ' arrived at ' + (h ? h.name : 'destination') + ' · handover can begin · ambulance released to the fleet.', inc.id, { notify: true, hospitalId: h ? h.id : null });
+  assignAwaiting();
+}
+function assignAwaiting() {
+  incidents.filter(i => i.status === 'Awaiting ambulance' && i.hospitalId).forEach(i => {
+    const amb = assignAmbulanceTo(i);
+    if (amb) {
+      i.status = statusForProgress(i);
+      addEvent('ambulance', 'Ambulance assigned', amb.callsign + ' (' + amb.type + ') assigned to ' + i.id + ' after a unit became available · arrival ETA ' + etaText(i) + '.', i.id, { notify: true });
+    }
+  });
+}
+function advanceAmbulance(id, step) {
+  const inc = getIncident(id) || selectedIncident();
+  if (!inc) return;
+  if (inc.status === 'Arrived') { toast('This case has already arrived'); return; }
+  if (inc.status === 'Escalation required' || !getHospital(inc.hospitalId)) { toast('No destination allocated — escalation required', 'warn'); return; }
+  if (!inc.ambulanceId) { toast('No ambulance is assigned to this case', 'warn'); return; }
+  const prev = inc.status;
+  inc.progress = Math.min(100, (inc.progress || 0) + (step || 15));
+  if (inc.progress >= 100) { onArrived(inc); render(); toast(inc.id + ' arrived at ' + getHospital(inc.hospitalId).name); return; }
+  inc.status = statusForProgress(inc);
+  if (inc.status !== prev && inc.status === 'Preparing handover') {
+    const h = getHospital(inc.hospitalId);
+    addEvent('eta', 'ETA updated', inc.id + ' on final approach to ' + h.name + ' · preparing handover · arrival ETA ' + etaText(inc) + '.', inc.id, { notify: true, hospitalId: h.id });
+  }
+  render();
+  toast(inc.id + ' advanced · ' + inc.status + ' · arrival ETA ' + etaText(inc));
+}
+function simulateTraffic(id) {
+  const inc = getIncident(id) || selectedIncident();
+  if (!inc) return;
+  const h = getHospital(inc.hospitalId);
+  if (!h || inc.status === 'Arrived' || inc.status === 'Escalation required') { toast('Select an active tracked case with a destination first', 'warn'); return; }
+  inc.delay = (inc.delay || 0) + 5;
+  inc.detour = true;
+  const eta = incidentEta(inc);
+  addEvent('traffic', 'Traffic disruption detected', 'Heavy traffic reported on the route to ' + h.name + ' for ' + inc.id + '. Route recalculated around the disruption.', inc.id, { notify: true });
+  addEvent('eta', 'ETA updated', inc.id + ' arrival ETA revised to ' + eta + ' min after a +5 min delay on the route to ' + h.name + '.', inc.id, { notify: true });
+  render();
+  toast('Road disruption simulated · detour active · ETA updated to ' + eta + ' min', 'warn');
+}
+const SEC_PER_MIN = 7;
+function simTick() {
+  if (!state.simRunning) return;
+  let changed = false;
+  incidents.forEach(inc => {
+    if (inc.status === 'Arrived' || inc.status === 'Escalation required' || inc.status === 'Awaiting ambulance' || !inc.hospitalId || !inc.ambulanceId) return;
+    const total = incidentTiming(inc).total;
+    if (!(total > 0)) return;
+    const prev = inc.status;
+    inc.progress = Math.min(100, (inc.progress || 0) + 100 / Math.max(12, total * SEC_PER_MIN));
+    if (inc.progress >= 100) { inc.progress = 100; onArrived(inc); changed = true; return; }
+    inc.status = statusForProgress(inc);
+    if (inc.status !== prev) {
+      changed = true;
+      if (inc.status === 'Preparing handover') {
+        const h = getHospital(inc.hospitalId);
+        addEvent('eta', 'ETA updated', inc.id + ' on final approach to ' + (h ? h.name : 'destination') + ' · preparing handover · arrival ETA ' + etaText(inc) + '.', inc.id, { notify: true, hospitalId: h ? h.id : null });
+      }
+    }
+  });
+  if (changed) render(); else updateLiveUI();
+}
+
+/* ---------- Registration modal ---------- */
+function updateRegRequirements() {
+  const rule = RULES[$('#regCategory').value];
+  const icuEl = $('#extraIcu'), ventEl = $('#extraVent');
+  icuEl.disabled = rule.beds > 0; if (rule.beds > 0) icuEl.checked = false;
+  ventEl.disabled = rule.vents > 0; if (rule.vents > 0) ventEl.checked = false;
+  const req = { caps: [...rule.caps], spec: [...rule.spec], beds: Math.max(rule.beds, icuEl.checked ? 1 : 0), vents: Math.max(rule.vents, ventEl.checked ? 1 : 0) };
+  $('#regRequired').innerHTML = requirementList(req).map(x => '<span class="chip on">' + IC('check') + esc(x) + '</span>').join('');
+}
+function openModal() {
+  $('#regForm').reset();
+  $('#regPatient').value = ''; $('#regAge').value = ''; $('#regCategory').value = 'cardiac'; $('#regPriority').value = 'Critical';
+  $('#regArea').value = 'Bandra West'; $('#regLandmark').value = ''; $('#regNote').value = 'Chest pain reported; assessment required by receiving team.';
+  $('#extraIcu').checked = false; $('#extraVent').checked = false;
+  updateRegRequirements();
+  const m = $('#modal'); m.classList.add('show'); m.setAttribute('aria-hidden', 'false');
+  setTimeout(() => { const el = $('#regPatient'); if (el) el.focus(); }, 40);
+}
+function closeModal() { const m = $('#modal'); m.classList.remove('show'); m.setAttribute('aria-hidden', 'true'); }
+function createEmergency() {
+  const cat = $('#regCategory').value;
+  const rule = RULES[cat];
+  const area = $('#regArea').value;
+  const scene = [...(AREAS[area] || AREAS['Bandra West'])];
+  const priority = $('#regPriority').value;
+  const patientRaw = $('#regPatient').value.trim().slice(0, 40);
+  const ageRaw = $('#regAge').value.trim();
+  const age = ageRaw === '' ? null : Math.max(0, Math.min(120, parseInt(ageRaw, 10) || 0));
+  const landmark = $('#regLandmark').value.trim().slice(0, 80);
+  const note = $('#regNote').value.trim().slice(0, 240) || 'No additional dispatch note.';
+  const extras = { icu: $('#extraIcu').checked && !$('#extraIcu').disabled, vent: $('#extraVent').checked && !$('#extraVent').disabled };
+  seq++;
+  const id = 'MR-' + seq;
+  const inc = { id, category: cat, priority, patient: patientRaw || ('Anonymous · PT-' + String(seq).slice(-5)), age, area, landmark, scene, note, extras, createdAt: Date.now(), hospitalId: null, ambulanceId: null, origin: [...scene], mode: 'full', progress: 0, delay: 0, detour: false, status: 'Escalation required', prep: rule.prep.map((_, idx) => idx === 0), alloc: null, reassigned: false };
+  incidents.unshift(inc);
+  const res = evaluateIncident(inc);
+  const top = res.selected;
+  addEvent('registered', 'Emergency registered', id + ' · ' + rule.label + ' · ' + area + (landmark ? ' · ' + landmark : '') + ' · ' + priority + ' priority.', id, { notify: true });
+  if (top) {
+    inc.hospitalId = top.h.id;
+    inc.alloc = makeSnapshot(res);
+    inc.status = 'Responding';
+    addEvent('allocation', 'Automatic allocation completed', top.h.name + ' selected · ' + top.eta + ' min transport · score ' + top.score.toFixed(1) + '/100 · nearest facility ' + res.nearest.h.name + ' (' + res.nearest.km + ' km) ' + (res.nearest.kind === 'eligible' ? 'ranked lower.' : 'was ' + res.nearest.badge.toLowerCase() + '.'), id, { notify: true });
+    const amb = assignAmbulanceTo(inc);
+    if (amb) {
+      inc.status = statusForProgress(inc);
+      addEvent('ambulance', 'Ambulance assigned', amb.callsign + ' (' + amb.type + ') dispatched from ' + (amb.area || 'station') + ' · pickup + transport arrival ETA ' + etaText(inc) + '.', id, { notify: true });
+    } else {
+      inc.status = 'Awaiting ambulance';
+      addEvent('escalate', 'No ambulance available', id + ': destination allocated, but no demo ambulance is available. Case awaiting a unit.', id, { notify: true });
+    }
+    addEvent('prealert', 'Hospital pre-alert sent', top.h.name + ' receiving team notified · ' + rule.label + ' · ' + priority + ' priority · arrival ETA ' + etaText(inc) + ' · minimum necessary summary only.', id, { notify: true });
+  } else {
+    inc.alloc = makeSnapshot(res);
+    inc.status = 'Escalation required';
+    addEvent('escalate', 'No confirmed eligible hospital', id + ': no facility meets all mandatory requirements with confirmed readiness. Dispatcher escalation required.', id, { notify: true });
+  }
+  state.selectedId = id;
+  closeModal();
+  showView('dispatcher');
+  if (top) toast('Allocated to ' + top.h.name + ' · ' + top.eta + ' min transport · score ' + top.score.toFixed(1) + '/100');
+  else toast('No eligible hospital — case escalated for review', 'warn');
+}
+
+/* ---------- Filters & navigation helpers ---------- */
+function ensureSelectionInFilter() {
+  const list = filteredIncidents();
+  if (list.length && !list.some(i => i.id === state.selectedId)) state.selectedId = list[0].id;
+}
+function applyFilters() { ensureSelectionInFilter(); renderIncidentsView(); }
+function openHospital(id) {
+  const h = getHospital(id);
+  if (!h) return;
+  state.hospitalViewId = id;
+  state.form = initForm(h);
+  showView('hospital');
+}
+function resetDemo() {
+  seedAll();
+  fillSelects();
+  $('#fStatus').value = 'all'; $('#fCategory').value = 'all'; $('#fSearch').value = '';
+  closeModal();
+  showView('dispatcher');
+  toast('Demo scenario reset · seed cases, fleet and readiness restored');
+}
+
+/* ---------- Event wiring ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-action],[data-view],[data-select-case],[data-select-incoming],[data-open-hospital],[data-notif],[data-spec]');
+  if (!t) return;
+  if (t.dataset.view) { showView(t.dataset.view); return; }
+  if (t.dataset.selectCase) { selectIncident(t.dataset.selectCase); return; }
+  if (t.dataset.selectIncoming) { state.selectedIncomingId = t.dataset.selectIncoming; renderHospital(); return; }
+  if (t.dataset.openHospital) { openHospital(t.dataset.openHospital); return; }
+  if (t.dataset.spec) {
+    const h = getHospital(state.hospitalViewId);
+    if (h && state.form) { state.form.spec[t.dataset.spec] = !state.form.spec[t.dataset.spec]; renderReadinessForm(h); }
+    return;
+  }
+  if (t.dataset.notif) {
+    const ev = events.find(x => x.id === +t.dataset.notif);
+    if (!ev) return;
+    ev.read = true;
+    state.notifOpen = false;
+    if (ev.incidentId && getIncident(ev.incidentId)) {
+      state.selectedId = ev.incidentId;
+      if (ev.type === 'readiness' && ev.hospitalId) openHospital(ev.hospitalId);
+      else showView('incidents');
+    } else if (ev.hospitalId) {
+      openHospital(ev.hospitalId);
+    } else {
+      renderNotifications();
+    }
+    return;
+  }
+  const action = t.dataset.action;
+  switch (action) {
+    case 'new-emergency': openModal(); break;
+    case 'close-modal': closeModal(); break;
+    case 'toggle-notifs': state.notifOpen = !state.notifOpen; renderNotifications(); break;
+    case 'mark-all-read': notifications().forEach(ev => { ev.read = true; }); renderNotifications(); toast('All notifications marked as read'); break;
+    case 'goto-incidents': showView('incidents'); break;
+    case 'toggle-sim': state.simRunning = !state.simRunning; render(); toast(state.simRunning ? 'Ambulance tracking resumed' : 'Ambulance tracking paused'); break;
+    case 'advance-selected': advanceAmbulance(t.dataset.id || state.selectedId); break;
+    case 'traffic-selected': simulateTraffic(t.dataset.id || state.selectedId); break;
+    case 'fit-network': fitNetwork(); break;
+    case 'focus-case': focusCase(); break;
+    case 'toggle-routes': toggleRoutes(); break;
+    case 'mark-prepared': markPrepared(t.dataset.id); break;
+    case 'save-readiness': saveReadiness(); break;
+    case 'simulate-stale': simulateStale(); break;
+    case 'track-case': {
+      const id = t.dataset.id;
+      if (id && getIncident(id)) state.selectedId = id;
+      closeModal();
+      showView('dispatcher');
+      setTimeout(() => focusCase(), 150);
+      break;
+    }
+    case 'open-hospital-for-case': {
+      const inc = getIncident(t.dataset.id);
+      if (inc && inc.hospitalId) openHospital(inc.hospitalId);
+      break;
+    }
+    case 'reset-demo': resetDemo(); break;
+  }
+});
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'hospitalSelect') { openHospital(e.target.value); return; }
+  if (id === 'icuInput' || id === 'ventInput' || id === 'edInput') {
+    const h = getHospital(state.hospitalViewId);
+    if (h && state.form) {
+      if (id === 'icuInput') state.form.icu = +e.target.value;
+      else if (id === 'ventInput') state.form.vents = +e.target.value;
+      else state.form.ed = e.target.value;
+      renderReadinessForm(h);
+    }
+    return;
+  }
+  if (id === 'fStatus') { state.filters.status = e.target.value; applyFilters(); return; }
+  if (id === 'fCategory') { state.filters.category = e.target.value; applyFilters(); return; }
+  if (id === 'regCategory' || id === 'extraIcu' || id === 'extraVent') { updateRegRequirements(); return; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'fSearch') { state.filters.q = e.target.value; applyFilters(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($('#modal').classList.contains('show')) closeModal();
+    else if (state.notifOpen) { state.notifOpen = false; renderNotifications(); }
+    return;
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('tr[data-open-hospital]')) {
+    e.preventDefault();
+    openHospital(e.target.dataset.openHospital);
+  }
+});
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+$('#regForm').addEventListener('submit', e => { e.preventDefault(); createEmergency(); });
+
+/* ---------- Init ---------- */
+function init() {
+  seedAll();
+  fillSelects();
+  initMap();
+  $('#fStatus').value = 'all';
+  $('#fCategory').value = 'all';
+  $('#fSearch').value = '';
+  updateClock();
+  setInterval(updateClock, 1000);
+  showView('dispatcher');
+  setInterval(simTick, 1000);
+}
+init();
+</script>
+</body>
+</html>
